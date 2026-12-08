@@ -196,7 +196,7 @@ The long-run simulation is intentionally more expensive than unit tests. The sim
 
 ## Project roadmap
 
-- **Current** — v2.41.0 returns to WorldForge's roots as an evolution simulator with diploid genes, inherited conditions and climate adaptation. GitHub Pages publishes compiled Vite output under `/WorldForge/`.
+- **Current** — v2.44.0 adds light and shadow on top of a full-screen atlas, close-up detail and diploid genetics. GitHub Pages publishes compiled Vite output under `/WorldForge/`.
 - **Play:** observe from the atlas, intervene in God Mode, or Descend as a mortal and walk the same world. Press **P** on the atlas to pause or resume time, and **?** for that hint. Mortal exploration keeps its own keys.
 - **Future visual direction** — Keep the pixel-art atlas and Descend view. Later, explore procedurally generated planets, additional realms, and interplanetary travel. Inhabiting an existing resident remains a future option.
 

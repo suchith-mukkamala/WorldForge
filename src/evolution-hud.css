@@ -216,3 +216,31 @@
 .atlas-sheet[data-time='evening'] .atlas-water { filter: sepia(.2) brightness(.9); }
 .atlas-sheet[data-time='night'] .atlas-clouds { filter: brightness(.38) saturate(.6) hue-rotate(18deg); }
 .atlas-sheet[data-time='night'] .atlas-water { filter: brightness(.55) saturate(.7); }
+
+/* ---------- 5. Release polish ---------- */
+/* Menus that open from the map heading (Places, Underworld places) must sit
+ * above the floating details panel. */
+.world-atlas.is-game-view .evo-map-heading { z-index: 20; }
+
+/* Phones: tighter bars so the map keeps most of the screen. Bars still
+ * wrap rather than scroll, so their dropdown menus are never clipped. */
+@media (max-width: 760px) {
+  .evo-lab-nav { min-height: 0; padding: 6px 8px; gap: 4px 8px; }
+  .evo-lab-nav .evo-lab-brand { min-width: 0; gap: 6px; }
+  .evo-lab-nav .evo-lab-brand strong { font-size: 13px; }
+  .evo-lab-nav .evo-nav-status { font-size: 10px; margin-left: auto; }
+  .evo-lab-nav .evo-lab-tabs { order: 3; flex: 1 1 100%; gap: 3px; justify-content: flex-start; }
+  .evo-lab-nav .evo-lab-tabs :is(button, a, summary) { padding: 4px 6px; font-size: 11px; min-height: 28px; }
+  .atlas-hud { gap: 5px 8px; padding: 5px 8px; }
+  .atlas-hud .world-layer-switch button { min-height: 28px; padding: 3px 8px; font-size: 12px; }
+  .atlas-hud .evo-sim-controls { gap: 4px; }
+  .atlas-hud .evo-sim-controls > button,
+  .atlas-hud .evo-time-settings > summary { min-height: 28px; padding: 3px 7px; font-size: 11px; }
+  .atlas-hud-stats { gap: 2px 14px; }
+  .atlas-hud-stats b { font-size: 15px; }
+  .world-atlas.is-game-view .evo-map-heading { gap: 6px; padding: 5px 8px; min-height: 0; }
+  .world-atlas.is-game-view .evo-map-heading .atlas-map-title small { display: none; }
+  .world-atlas.is-game-view .evo-map-heading .evo-map-actions { gap: 4px; }
+  .world-atlas.is-game-view .evo-map-heading .evo-map-actions :is(button, summary) {
+    min-height: 30px; padding: 3px 8px; font-size: 12px; }
+}
