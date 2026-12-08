@@ -212,6 +212,7 @@ export function intervene(previous:World,action:DivineAction):World{
       ancestry:{...past.ancestry},generation:past.generation,x:at.x,y:at.y,
       born:past.born,age,energy:95,health:100,genes:{...past.genes},
       ...(past.genome?{genome:past.genome}:{}),
+      ...(past.clade!==undefined?{clade:past.clade}:{}),
       knowledge:past.knownKnowledge?.map(k=>({...k})),
       ...(past.parents?{parents:[...past.parents] as [number,number]}:{}),
       mind:initialMind(w.year)};

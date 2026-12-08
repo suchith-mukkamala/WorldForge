@@ -1,6 +1,7 @@
 /** Evolution Lab 0.1 — deterministic agent ecosystem. One tick = one year.
  *  Individuals forage, migrate, age, pair, produce mixed-ancestry offspring
  *  and form settlements. Wars, disasters and neural learning remain future work. */
+import {checkSpeciation,isClades,type Clade} from './speciation';
 import {occupancyCounts,residentsNear,neighborhoodMask,markNeighborhood} from './spatialIndex';
 import {
   pureAncestry,traitProfile,
@@ -108,6 +109,8 @@ export type Agent={id:number;species:Species;ancestry:Ancestry;generation:number
   x:number;y:number;age:number;energy:number;health:number;genes:Genes;
   /** Present only in genetics worlds. `genes` is then the expressed result. */
   genome?:Genome;
+  /** The people (clade) this person belongs to, if their line split off. */
+  clade?:number;
   appearance?:MortalAppearance;
   potentialRank?:TraitRank;
   innateTrait?:InnateTraitId;
@@ -126,7 +129,7 @@ export type LifeMoment={year:number;
     'death'|'founding'|'renamed'|'adoption'|'mentorship'|'career'|
     'independence'|'divine'|'discovery'|'awakening'|'milestone';text:string;relatedIds?:number[]};
 export type LineageRecord={id:number;species:Species;ancestry:Ancestry;
-  genes:Genes;genome?:Genome;born:number;died?:number;generation:number;name?:string;house?:string;
+  genes:Genes;genome?:Genome;clade?:number;born:number;died?:number;generation:number;name?:string;house?:string;
   appearance?:MortalAppearance;
   potentialRank?:TraitRank;
   innateTrait?:InnateTraitId;
@@ -170,6 +173,8 @@ export type World={version:2;settings:WorldSettings;width:number;height:number;
   wildlife?:Herd[];
   /** Gene pool by species every few years. Genetics worlds only. */
   geneHistory?:GenePoolSample[];
+  /** Peoples that split off from the original species. Genetics worlds only. */
+  clades?:Clade[];
   fruitHarvest?:FruitHarvest;
   terrainCells?:TerrainCells;
   skylands?:Skyland[];
@@ -473,6 +478,7 @@ export function stepWorld(previous:World):World{
     deposits:previous.deposits?.map(d=>({...d})),
     wildlife:previous.wildlife?.map(herd=>({...herd})),
     ...(previous.geneHistory?{geneHistory:[...previous.geneHistory]}:{}),
+    ...(previous.clades?{clades:previous.clades}:{}),
     shipments:previous.shipments?.map(t=>({...t,route:[...t.route]}))??[],
     nextShipmentId:previous.nextShipmentId??1,
     transport:previous.transport?cloneTransport(previous.transport):undefined,
@@ -853,6 +859,7 @@ export function stepWorld(previous:World):World{
     world.agents.length+' people, '+world.settlements.length+' settlements.');
   world.rngState=state.n;
   recordGenePool(world);
+  checkSpeciation(world);
   world.history.push(sample(world,births,deaths,yearVitals));
   if(world.history.length>400)world.history=world.history.slice(-400);
   return world;
@@ -1001,6 +1008,11 @@ export function isWorld(value:unknown):value is World{
   if(w.wildlife!==undefined&&!validWildlife(w.wildlife,w.tiles.length))return false;
   if(w.geneHistory!==undefined&&(!w.settings?.genetics||!isGeneHistory(w.geneHistory)))
     return false;
+  if(w.clades!==undefined&&(!w.settings?.genetics||!isClades(w.clades)))return false;
+  const cladeIds=new Map((w.clades??[]).map(c=>[c.id,c.species]));
+  const badClade=(x:{clade?:unknown;species:Species})=>x.clade!==undefined&&
+    cladeIds.get(x.clade as number)!==x.species;
+  if(w.agents.some(badClade)||w.lineage.some(badClade))return false;
   if(w.fruitHarvest!==undefined&&!validFruitHarvest(w.fruitHarvest,year,w.tiles.length))return false;
   if(!validTerrainCells(w as World))return false;
   const ids=new Set<number>(),positions=new Map<number,number>();

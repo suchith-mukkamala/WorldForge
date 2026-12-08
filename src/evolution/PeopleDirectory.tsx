@@ -309,7 +309,7 @@ export function PeopleDirectory({world,selectedId,onOpen,onFavorite,
               </div>
             </div>
             <RankProfile seed={world.settings.seed} person={alive??focused}/>
-            <GeneticProfile person={alive??focused}/>
+            <GeneticProfile person={alive??focused} world={world}/>
             <div className="evo-directory-actions">
               <button onClick={()=>onFavorite(focused.id)}
                 aria-pressed={isPersonFavorite(world,focused.id)}>

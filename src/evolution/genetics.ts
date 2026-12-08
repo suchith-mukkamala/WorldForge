@@ -271,8 +271,8 @@ export function genePool(agents:readonly Agent[],species?:Species){
     spread:squares.map((s,i)=>count?round3(Math.sqrt(Math.max(0,s/count-(means[i]/count)**2))):0),
     variants:variants.map(v=>count?round3(v/(2*count)):0)};
 }
-export function recordGenePool(world:World){
-  if(!world.settings.genetics||world.year%HISTORY_EVERY!==0)return;
+export function recordGenePool(world:World,now=false){
+  if(!world.settings.genetics||!now&&world.year%HISTORY_EVERY!==0)return;
   const species:GenePoolSample['species']={};
   for(const s of ['human','elf','dwarf','demon'] as Species[]){
     const pool=genePool(world.agents,s);
@@ -294,4 +294,21 @@ export function isGeneHistory(value:unknown):value is GenePoolSample[]{
       numbers((pool as {means:unknown}).means,GENE_LOCI.length)&&
       numbers((pool as {spread:unknown}).spread,GENE_LOCI.length)&&
       numbers((pool as {variants:unknown}).variants,CONDITIONS.length)));
+}
+
+/** Turn genetics on in a world made before it existed. Everyone alive gets a
+ * genome built from the traits they already have, so nobody changes today;
+ * from here on children inherit, conditions spread and peoples can adapt.
+ * Those who died earlier keep their records without genes. */
+export function awakenGenetics(world:World):World{
+  if(world.settings.genetics)return world;
+  const next:World={...world,settings:{...world.settings,genetics:true},
+    agents:world.agents.map(a=>({...a})),lineage:world.lineage.map(r=>({...r})),
+    events:[...world.events]};
+  materializeGenomes(next);
+  recordGenePool(next,true);
+  next.events.push({id:next.nextEventId++,year:next.year,type:'milestone',
+    message:'Genes awakened: every living person now carries two copies of each gene, one from each parent.'});
+  if(next.events.length>90)next.events=next.events.slice(-90);
+  return next;
 }

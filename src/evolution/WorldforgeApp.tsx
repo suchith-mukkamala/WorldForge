@@ -1,3 +1,4 @@
+import {awakenGenetics} from './genetics';
 import {TIMES_OF_DAY,TIME_OF_DAY_LABEL,type TimeOfDay} from './sceneLighting';
 import {ATLAS_PERSON_SIZE} from './personSpriteScale';
 import {calderaRiver} from './caldera';
@@ -1209,7 +1210,7 @@ export function WorldforgeApp(){
     tab==='creator'?<WorldCreator key={world.settings.seed+'-'+world.year}
       current={world.settings} onCreate={startWorld} onReturn={()=>navigate('world')}/>:
     tab==='history'?<EvolutionHistory world={world}/>:
-    tab==='genes'?<GenePoolView world={world}/>:
+    tab==='genes'?<GenePoolView world={world} onAwaken={()=>setWorld(w=>awakenGenetics(w))}/>:
     tab==='settlements'?<Suspense fallback={<main className="evo-history-page" role="status">
       Opening the settlement atlas…</main>}><SettlementView world={world}
       selectedId={selectedSettlementId} onFindOnMap={findSettlement}
@@ -1765,7 +1766,7 @@ export function WorldforgeApp(){
                 <details className="evo-person-details">
                   <summary>✧ TRAITS, FAMILY & KNOWLEDGE</summary>
                   <RankProfile seed={world.settings.seed} person={agent} compact/>
-                  <GeneticProfile person={agent}/>
+                  <GeneticProfile person={agent} world={world}/>
                 <div className="evo-individual-facts">
                   <span>Maturity <b>{Math.round(traitProfile(agent.ancestry).maturity)} years</b></span>
                   <span>Typical lifespan <b>{Math.round(traitProfile(agent.ancestry).lifespan)} years</b></span>

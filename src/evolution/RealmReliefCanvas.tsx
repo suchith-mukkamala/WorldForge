@@ -3,7 +3,7 @@ import {atlasBuildingBounds} from './atlasBuildingArt';
 import {AtlasDetailCanvas,type AtlasDetailPatch} from './AtlasDetailCanvas';
 import type {AtlasDetailSource} from './atlasDetailTypes';
 import {cropTileAt,type RasterCrop} from './atlasRaster';
-import {blockRealmFord} from './blockModels';
+import {blockRealmFord,refineMasonry,refineStone} from './blockModels';
 import {blockSceneryArt,depthBlockView,paintBlockContact,paintBlockScenery,paintPlacedBlock} from './blockScenery';
 import {interpolatedGroundHeight,type DepthCamera} from './depthProjection';
 import type {DepthPicking} from './depthTerrain';
@@ -122,7 +122,7 @@ function realmDrawOrder(cell:number,width:number,projection:RealmProjection){
   return cell%width*projection.east.y+Math.floor(cell/width)*projection.south.y;
 }
 
-function prepareScenery({map,projection,camera}:Job,hit:DepthPicking){
+function prepareScenery({map,projection,camera}:Job,hit:DepthPicking,fine=false){
   const sx=hit.width/projection.width,sy=hit.height/projection.height;
   const view=depthBlockView(camera),scale=projection.blockScale;
   const scene=realmScenery(map);
@@ -132,12 +132,25 @@ function prepareScenery({map,projection,camera}:Job,hit:DepthPicking){
     if(!prop)return [];
     const at=realmPropPoint(map,projection,i,prop.dx,prop.dy);
     if(!visibleGround(at,i,hit,sx,sy))return [];
-    const unit=scale*prop.unit,sprite=blockSceneryArt(prop.model,at,view,unit);
+    const model=fine?(scene.formations.has(i)?refineStone:refineMasonry)(prop.model):prop.model;
+    const unit=scale*prop.unit,sprite=blockSceneryArt(model,at,view,unit);
     if(!sprite)return [];
-    return [{at,unit,model:prop.model,sprite,bounds:atlasBuildingBounds(sprite),
+    return [{at,unit,model,sprite,bounds:atlasBuildingBounds(sprite),
       order:realmDrawOrder(i,map.width,projection)}];
   });
   return scenery.sort((a,b)=>a.order-b.order);
+}
+
+/** The close-up scenery for a displayed frame, built once on first use. */
+const fineFrames=new WeakMap<Displayed,Displayed['scenery']>();
+function fineScenery(displayed:Displayed){
+  let scenery=fineFrames.get(displayed);
+  if(!scenery){
+    const {map,hit}=displayed,[projection,camera]=JSON.parse(displayed.key) as [RealmProjection,DepthCamera];
+    scenery=prepareScenery({map,projection,camera,key:displayed.key},hit,true);
+    fineFrames.set(displayed,scenery);
+  }
+  return scenery;
 }
 
 function paintScenery(ctx:CanvasRenderingContext2D,projection:RealmProjection,camera:DepthCamera,
@@ -295,7 +308,7 @@ export function RealmReliefCanvas({map,projection,camera,day,onSelect,selected,s
         if(!patch||!displayed)return;
         const {ctx,frame:{bitmap,crop}}=patch;
         ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(bitmap,0,0);
-        paintScenery(ctx,projection,camera,displayed.hit,displayed.scenery,crop);
+        paintScenery(ctx,projection,camera,displayed.hit,fineScenery(displayed),crop);
       }}/>
     {map.fords.size>0&&<canvas ref={fords} className="strata-fords" aria-hidden="true"
       hidden={!current} data-crossings={fordKey}/>}

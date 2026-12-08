@@ -5,6 +5,7 @@
  * `--verbose` it also prints every trait and condition frequency.
  */
 import {advanceWorld,createWorld,population,SPECIES,type Agent,type World} from './engine';
+import {speciationProbe} from './speciation';
 import {CONDITIONS,GENE_LOCI,climateExposure,genePool,traitValue,
   type GeneLocus} from './genetics';
 
@@ -19,6 +20,9 @@ const average=(people:Agent[],locus:GeneLocus)=>people.length?
 function report(world:World){
   console.log('year',world.year,'people',world.agents.length,JSON.stringify(population(world)));
   if(!genetics)return;
+  for(const c of world.clades??[])
+    console.log('  people',c.id,c.name,'from',c.parent??'root','founded',c.founded,
+      c.extinct!==undefined?'extinct '+c.extinct:'living '+world.agents.filter(a=>a.clade===c.id).length);
   for(const species of SPECIES){
     const pool=genePool(world.agents,species);
     if(!pool.count)continue;
@@ -40,6 +44,12 @@ function report(world:World){
   }
 }
 
+if(argv.includes('--probe'))speciationProbe.see=(key,sizes,distances)=>{
+  if(distances.length)console.log('  probe',key,'groups',sizes.slice(0,6).join('/'),'max',Math.max(...distances).toFixed(3));
+};
+if(argv.includes('--probe'))speciationProbe.groups=(key,sizes)=>{
+  console.log('  groups',key,sizes.length,sizes.slice(0,8).join('/'));
+};
 const started=Date.now();
 let world=createWorld({seed,size:'small',climateEcology:true,livingBiomes:true,genetics});
 report(world);

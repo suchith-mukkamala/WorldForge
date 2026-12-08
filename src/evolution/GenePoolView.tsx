@@ -9,7 +9,9 @@ const percent=(n:number)=>(n*100).toFixed(n<.1?1:0)+'%';
 
 /** How each people's genes change over time. Everything here is read from
  * the saved gene pool samples and the living population. */
-export function GenePoolView({world}:{world:World}){
+export function GenePoolView({world,onAwaken}:{world:World;
+  /** Turns genetics on for a world made before it existed. */
+  onAwaken?:()=>void}){
   const [species,setSpecies]=useState<Species>('human');
   const [locus,setLocus]=useState<GeneLocus>('cold');
   const history=world.geneHistory??[];
@@ -20,9 +22,11 @@ export function GenePoolView({world}:{world:World}){
     <header className="evo-section-header"><div>
       <span className="evo-overline">WORLDFORGE / EVOLUTION</span>
       <h2>Gene pool</h2>
-      <p>This world was created before inherited genes existed. Start a new world with
-        <b> GENES & EVOLUTION</b> turned on to watch peoples adapt, carry hidden
-        conditions and drift apart over generations.</p>
+      <p>This world was created before inherited genes existed. Awaken them to watch its peoples
+        adapt, carry hidden conditions and drift apart over generations. Everyone alive gets genes
+        built from the traits they already have, so nobody changes today. This cannot be undone.</p>
+      {onAwaken&&<button type="button" className="evo-genepool-awaken" onClick={onAwaken}>
+        ⚘ Awaken genes in this world</button>}
     </div></header>
   </main>;
   const index=GENE_LOCI.indexOf(locus);
@@ -53,6 +57,12 @@ export function GenePoolView({world}:{world:World}){
       <TraitChart world={world} index={index} focus={species}/>
       <p className="evo-genepool-note">{LOCUS_INFO[locus].about} The shaded band shows how
         much {SPECIES_INFO[species].name.toLowerCase()} differ from one another.</p>
+    </section>
+
+    <section className="evo-section-card">
+      <div className="evo-card-heading"><strong>PEOPLES OF THE {SPECIES_INFO[species].name.toUpperCase()}</strong>
+        <span>groups that split off and became peoples of their own</span></div>
+      <PeopleTree world={world} species={species}/>
     </section>
 
     <div className="evo-genepool-grid">
@@ -172,4 +182,53 @@ function Adaptation({world,species}:{world:World;species:Species}){
       <td>{format(groups[k].length)}</td><td>{mean(groups[k],0)}</td><td>{mean(groups[k],1)}</td>
     </tr>)}</tbody>
   </table>;
+}
+
+const rowHeight=30,treeWidth=810;
+/** Each people as a line through time, branching from the people it left. */
+function PeopleTree({world,species}:{world:World;species:Species}){
+  const clades=(world.clades??[]).filter(c=>c.species===species);
+  const living=new Map<number,number>();
+  for(const a of world.agents)if(a.species===species)
+    living.set(a.clade??0,(living.get(a.clade??0)??0)+1);
+  if(!clades.length)return <p className="evo-genepool-note">No group of {SPECIES_INFO[species].name.toLowerCase()} has
+    split off yet. A community that lives apart from the rest and adapts to its own lands can, over
+    generations, become a people of its own. Their children with other peoples are then rarer.</p>;
+  // Order rows so every people sits below the one it came from.
+  const rows:{id:number;depth:number}[]=[{id:0,depth:0}];
+  const place=(parent:number,depth:number)=>{
+    for(const c of clades.filter(c=>(c.parent??0)===parent).sort((a,b)=>a.founded-b.founded||a.id-b.id)){
+      rows.push({id:c.id,depth});place(c.id,depth+1);
+    }
+  };
+  place(0,1);
+  const end=Math.max(world.year,1),left=16,right=treeWidth-250;
+  const x=(year:number)=>left+year/end*(right-left);
+  const y=(row:number)=>14+row*rowHeight;
+  const index=new Map(rows.map((r,i)=>[r.id,i]));
+  const color=SPECIES_INFO[species].color;
+  return <svg className="evo-history-chart evo-people-tree" viewBox={'0 0 '+treeWidth+' '+(rows.length*rowHeight+16)}
+    role="img" aria-label={'Family tree of the peoples of the '+SPECIES_INFO[species].name}>
+    {rows.map((row,i)=>{
+      const clade=clades.find(c=>c.id===row.id);
+      const from=clade?.founded??0,to=clade?.extinct??world.year;
+      const count=living.get(row.id)??0,gone=clade?.extinct!==undefined;
+      const parentRow=clade?index.get(clade.parent??0)??0:undefined;
+      return <g key={row.id} opacity={gone?.55:1}>
+        {parentRow!==undefined&&<path d={'M'+x(from)+','+y(parentRow)+' V'+y(i)+' H'+(x(from)+4)}
+          fill="none" stroke={color} strokeWidth="1.4" opacity=".7"/>}
+        <line x1={x(from)} x2={x(to)} y1={y(i)} y2={y(i)} stroke={color}
+          strokeWidth={gone?2:3+Math.min(5,Math.log10(count+1)*2)} strokeDasharray={gone?'4 4':undefined}
+          strokeLinecap="round"/>
+        <text x={right+12} y={y(i)+4} fontSize="12" fill="#e4ddc8">{clade?.name??SPECIES_INFO[species].name}
+          <tspan fill="#9fb2c7">{gone?'  gone by year '+to:'  '+count.toLocaleString('en-US')+' living'}</tspan>
+        </text>
+        {clade&&<title>{clade.name+': split off in year '+clade.founded+', set apart by '+
+          (clade.mark.high?'greater ':'lesser ')+LOCUS_INFO[clade.mark.locus].name.toLowerCase()+'.'}</title>}
+      </g>;
+    })}
+    <text x={left} y={rows.length*rowHeight+12} fontSize="11" fill="#839cb7" fontFamily="monospace">Year 0</text>
+    <text x={right} y={rows.length*rowHeight+12} fontSize="11" fill="#839cb7" fontFamily="monospace"
+      textAnchor="end">Year {world.year}</text>
+  </svg>;
 }

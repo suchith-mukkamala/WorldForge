@@ -18,6 +18,7 @@ import {initialMind} from './mind';
 import {divineFactor} from './divine';
 import {residentIndex} from './density';
 import {expressedGenes,geneticEffects,inheritGenome} from './genetics';
+import {cladeFertility} from './speciation';
 
 const clamp=(n:number,a:number,b:number)=>Math.min(b,Math.max(a,n));
 const round=(n:number)=>Math.round(n*1000)/1000;
@@ -92,7 +93,7 @@ export function inheritedGenes(a:Genes,b:Genes,rand:()=>number):Genes{
 }
 export function livingRecord(a:Agent):LineageRecord{
   return {id:a.id,species:a.species,ancestry:{...a.ancestry},
-    genes:{...a.genes},...(a.genome?{genome:a.genome}:{}),
+    genes:{...a.genes},...(a.genome?{genome:a.genome}:{}),...(a.clade!==undefined?{clade:a.clade}:{}),
     born:a.born,generation:a.generation,
     potentialRank:a.potentialRank,
     innateTrait:a.innateTrait,
@@ -294,7 +295,7 @@ export function offspringFromBonds(
     const chance=clamp(fertility*1.65*comp*minorityBoost*
       Math.min(localSupport(a),localSupport(b))*
       Math.min(a.genes.fertility,b.genes.fertility)*
-      geneticEffects(a).fertility*geneticEffects(b).fertility*
+      geneticEffects(a).fertility*geneticEffects(b).fertility*cladeFertility(a,b)*
       (divineFactor(a,'fertility',world.year)+
         divineFactor(b,'fertility',world.year))/2*
       (divineFactor(a,'luck',world.year)+divineFactor(b,'luck',world.year))/2*
@@ -311,6 +312,9 @@ export function offspringFromBonds(
     if(a.genome&&b.genome){
       baby.genome=inheritGenome(world.settings.seed,baby.id,a.genome,b.genome);
       baby.genes=expressedGenes(baby.genome);
+      // A child belongs to the people of the parent who shares their species.
+      const people=a.species===baby.species?a:b.species===baby.species?b:undefined;
+      if(people?.clade!==undefined)baby.clade=people.clade;
     }
     baby.traitHeritage=inheritedTraitHeritage(world.settings.seed,baby.id,
       baby.genes,a,b);

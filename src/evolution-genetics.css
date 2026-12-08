@@ -47,3 +47,11 @@
   .evo-genome-loci small{display:none}
   .evo-genepool-conditions td:nth-child(2){display:none}
 }
+
+/* v2.45 peoples */
+.evo-people-tree { width: 100%; height: auto; }
+.evo-genome-people { margin: 2px 0 6px; color: #d9d2bb; font-size: 13px; }
+.evo-genome-people b { color: #f2dfae; font-weight: 600; }
+.evo-genepool-awaken { margin-top: 10px; padding: 8px 14px; border: 1px solid #b89b5e; border-radius: 6px;
+  background: #3a3220; color: #f2dfae; font-weight: 600; cursor: pointer; }
+.evo-genepool-awaken:hover { background: #4a3f26; }

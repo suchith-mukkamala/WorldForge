@@ -160,7 +160,7 @@ export function WorldFamily({world,focusId,onChoose,onShowOnMap,
               <div><small>SOCIAL GENE</small><strong>{current.genes.social.toFixed(2)}×</strong></div>
             </div>
             <RankProfile seed={world.settings.seed} person={person??current}/>
-            <GeneticProfile person={person??current}/>
+            <GeneticProfile person={person??current} world={world}/>
             <div className="evo-ancestry-heading"><strong>ANCESTRY</strong>
               <span>{hybridFraction(current.ancestry)>.01?'✧ MIXED HERITAGE':'PURE-LINE FOUNDER'}</span></div>
             <div className="evo-ancestry-bar" role="img"

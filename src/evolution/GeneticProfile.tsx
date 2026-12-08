@@ -1,13 +1,17 @@
 import {CONDITION_INFO,GENE_LOCI,LOCUS_INFO,conditionsOf,traitValue} from './genetics';
-import type {Agent,LineageRecord} from './engine';
+import type {Agent,LineageRecord,World} from './engine';
+import {cladeName} from './speciation';
 
 /** One person's two copies of every gene and the conditions they carry. */
-export function GeneticProfile({person}:{person:Pick<Agent|LineageRecord,'genome'>}){
+export function GeneticProfile({person,world}:{person:Pick<Agent|LineageRecord,'genome'|'species'|'clade'>;
+  world?:Pick<World,'clades'>}){
   const genome=person.genome;
   if(!genome)return null;
   const conditions=conditionsOf(genome);
+  const people=world&&person.clade!==undefined?cladeName(world,person):undefined;
   return <section className="evo-genome" aria-label="Genes">
     <small className="evo-genome-title">⚘ INHERITED GENES</small>
+    {people&&<p className="evo-genome-people">Of the <b>{people}</b></p>}
     <ul className="evo-genome-loci">
       {GENE_LOCI.map((locus,i)=>{
         const value=traitValue(genome,locus),[a,b]=genome.loci[i];
