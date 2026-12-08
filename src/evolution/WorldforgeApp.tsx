@@ -172,6 +172,8 @@ export function WorldforgeApp(){
   // Server-rendered previews have no browser database to restore.
   const [storageReady,setStorageReady]=useState(typeof window==='undefined');
   const [tab,setTab]=useState<Tab>('world');
+  // The details panel floats over the full-screen map and can be tucked away.
+  const [panelHidden,setPanelHidden]=useState(false);
   const below=tab==='underworld',stacked=tab==='stacked',inAtlas=tab==='world'||below||stacked;
   const [playing,reactSetPlaying]=useState(false);
   const [mortalRunning,setMortalRunning]=useState(true);
@@ -770,6 +772,30 @@ export function WorldforgeApp(){
     setNotice('Your mortal has passed away. You have returned to God Mode.');
   },[storageReady,isMortal,mortal,setWorld]);
   const displayed=agent?{x:agent.x,y:agent.y}:selected;
+  // The full-screen map fills whatever height the navigation and control bars
+  // leave. Those bars wrap on narrow screens, so their real heights are measured.
+  const mapPage=tab==='world'||tab==='underworld'||tab==='stacked';
+  useLayoutEffect(()=>{
+    if(!mapPage||typeof ResizeObserver==='undefined')return;
+    const root=document.documentElement;
+    const parts=[['--wf-nav','.evo-lab-nav'],['--wf-hud','.atlas-hud'],
+      ['--wf-head','.world-atlas .evo-map-heading']] as const;
+    const measure=()=>{
+      for(const [name,selector] of parts){
+        const element=document.querySelector(selector);
+        if(element)root.style.setProperty(name,Math.round(element.getBoundingClientRect().height)+'px');
+      }
+    };
+    measure();
+    const observer=new ResizeObserver(measure);
+    for(const [,selector] of parts){
+      const element=document.querySelector(selector);
+      if(element)observer.observe(element);
+    }
+    return ()=>observer.disconnect();
+  },[mapPage,tab,world.descent?.mode]);
+  // Choosing a new person or place brings the tucked-away details panel back.
+  useEffect(()=>{if(selectedAgentId!==null||selected)setPanelHidden(false);},[selectedAgentId,selected]);
   const tree=world.worldTree;
   const treeSelected=tree&&displayed?.x===tree.x&&displayed.y===tree.y;
   const treeShore=tree?.trail.at(-1);
@@ -1199,13 +1225,42 @@ export function WorldforgeApp(){
       selectedTile={selected} onApply={applyDivine} onOpenPerson={openPerson}
       onFindOnMap={findOnMap}/>
       {notice&&<p className="evo-notice" role="status">{notice}</p>}</>:
-    <main className="evo-playground world-atlas">
-      <header className="evo-playground-heading">
-        <div>
-          <h1>World atlas</h1>
-          <p>Watch civilizations grow, or descend to explore them on foot.</p>
+    <main className={'evo-playground world-atlas is-game-view'+(panelHidden?' is-panel-hidden':'')}>
+      <header className="atlas-hud" aria-label="World controls">
+        <WorldLayerSwitch view={stacked?'stacked':below?'underworld':'surface'} onChange={next=>{
+          if(next==='stacked'){if(!stacked){rememberSurfaceCamera();setTab(next);}return;}
+          if(next==='underworld'){if(!below)openUnderworld(selectedVent?.rim??(displayed?drainageIndex:undefined));return;}
+          setTab('world');
+        }}/>
+        <div className="atlas-hud-stats" aria-label="Live world statistics">
+          <span><small>Year</small><b>{world.year}</b>
+            <em>{MONTH_NAMES[calendarDate(world).month]} {calendarDate(world).day}</em></span>
+          <span><small>People</small><b>{format(world.agents.length)}</b>
+            <em>+{latest?.births??0} · −{latest?.deaths??0}</em></span>
+          <span><small>Towns</small><b>{world.settlements.length}</b></span>
+          <details className="atlas-hud-more">
+            <summary aria-label="More statistics">More</summary>
+            <div className="atlas-hud-popover">
+              <div className="evo-extra-stat-grid">
+                <div className="evo-stat"><small>LIVING HYBRIDS</small>
+                  <strong>{hybrids}</strong><span>Mixed-species ancestry</span></div>
+                <div className="evo-stat"><small>PARTNERSHIPS</small>
+                  <strong>{partnerships}</strong><span>Active mutual bonds</span></div>
+                <div className="evo-stat"><small>ON EXPEDITION</small>
+                  <strong>{explorers}</strong><span>Exploring beyond home biomes</span></div>
+                <div className="evo-stat"><small>KNOWN DISCOVERIES</small>
+                  <strong>{world.knowledge?.firsts.length??0}</strong>
+                  <span><button onClick={()=>navigate('knowledge')}>Explore the knowledge codex ↗</button></span>
+                </div>
+              </div>
+              <p className="atlas-hud-seed">Seed {world.settings.seed}</p>
+            </div>
+          </details>
         </div>
         <div className="evo-sim-controls">
+          <button type="button" className="atlas-panel-toggle" aria-pressed={!panelHidden}
+            title={panelHidden?'Show the details panel':'Hide the details panel'}
+            onClick={()=>setPanelHidden(v=>!v)}>{panelHidden?'◧ Details':'◨ Details'}</button>
           <button className="evo-new-world-button" onClick={()=>navigate('creator')}>
             ✧ NEW WORLD</button>
           <button type="button" className={playing?'playing evo-play-main':'evo-play-main'}
@@ -1239,11 +1294,6 @@ export function WorldforgeApp(){
         </div>
       </header>
       {advancing&&<p className="evo-notice" role="status">Advancing time…</p>}
-      <WorldLayerSwitch view={stacked?'stacked':below?'underworld':'surface'} onChange={next=>{
-        if(next==='stacked'){if(!stacked){rememberSurfaceCamera();setTab(next);}return;}
-        if(next==='underworld'){if(!below)openUnderworld(selectedVent?.rim??(displayed?drainageIndex:undefined));return;}
-        setTab('world');
-      }}/>
       {below||stacked?<>
         {notice&&<p className="evo-notice" role="status">{notice}</p>}
         {realmMap?<Suspense fallback={<p role="status">Opening the world layers…</p>}>
@@ -1258,33 +1308,6 @@ export function WorldforgeApp(){
           <button type="button" className="atlas-terrain-cell-zoom" onClick={addVolcanoes}>Add volcanoes</button>
         </section>}
       </>:<>
-      <section className="evo-stats" aria-label="Live world statistics">
-        <div className="evo-stat big"><small>WORLD DATE</small>
-          <strong>Year {world.year}</strong>
-          <span>{MONTH_NAMES[calendarDate(world).month]} {calendarDate(world).day}
-            {' · '}Seed {world.settings.seed}</span></div>
-        <div className="evo-stat"><small>LIVING PEOPLE</small>
-          <strong>{format(world.agents.length)}</strong>
-          <span>{latest?.births??0} births · {latest?.deaths??0} deaths this year</span>
-        </div>
-        <div className="evo-stat"><small>SETTLEMENTS</small>
-          <strong>{world.settlements.length}</strong></div>
-        <details className="evo-extra-stats">
-<summary>More statistics</summary>
-          <div className="evo-extra-stat-grid">
-        <div className="evo-stat"><small>LIVING HYBRIDS</small>
-          <strong>{hybrids}</strong><span>Mixed-species ancestry</span></div>
-        <div className="evo-stat"><small>PARTNERSHIPS</small>
-          <strong>{partnerships}</strong><span>Active mutual bonds</span></div>
-        <div className="evo-stat"><small>ON EXPEDITION</small>
-          <strong>{explorers}</strong><span>Exploring beyond home biomes</span></div>
-        <div className="evo-stat"><small>KNOWN DISCOVERIES</small>
-          <strong>{world.knowledge?.firsts.length??0}</strong>
-          <span><button onClick={()=>navigate('knowledge')}>Explore the knowledge codex ↗</button></span>
-        </div>
-          </div>
-        </details>
-      </section>
       <div className="evo-playground-layout">
         <section className="evo-map-card" aria-label="World map" data-map-detail={detail}>
           <div className="evo-card-heading evo-map-heading">

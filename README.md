@@ -6,6 +6,8 @@ Worldforge began as Evolution Lab (Lab 04) in [CircuitBuilder](https://github.co
 
 ## What you can do
 
+- **v2.42.0 — Full-Screen Atlas** turns the world atlas into a game view. The map fills the window under a slim control bar with the date, population, towns and playback. Place and person details float over the map and can be tucked away with **Details**. Map options, help and notices float on the map instead of pushing it down. The whole interface now uses two typefaces, DM Sans for reading and Pixelify Sans for headings, with a readable minimum size for small labels.
+
 - **v2.41.0 — Genes & Evolution** gives every person two copies of each gene, one from each parent, so variation survives across generations instead of averaging away. Five new traits join vigor, curiosity, fertility and sociability: cold tolerance, heat tolerance, longevity, immunity and stature. Nine inherited conditions can hide in carriers for generations. Some are harmful (brittle bones, barren line, night blindness, the late-onset shaking sickness), some helpful (keen senses, iron gut, long line), and some mixed (marsh blood protects carriers from plague but harms those with two copies; pale skin suffers in heat). Peoples slowly adapt to the climate where they settle. Open **Explore → Gene Pool** to follow each people's traits through time, and a person's profile to see both copies of every gene. New worlds turn this on by default; older worlds are unchanged.
 
 - **v2.40.2 — Faster Terrain Rendering** reuses terrain already loaded by background workers, draws fewer pixels during close-up refreshes, and speeds up the square terrain and scenery rasterizers.

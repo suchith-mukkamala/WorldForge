@@ -1,0 +1,206 @@
+/* v2.42 interface pass. Loaded last on purpose.
+ *
+ * 1. Two typefaces everywhere: DM Sans for reading, Pixelify Sans for headings
+ *    and labels. Older stylesheets set Space Mono, Press Start 2P and Lora in
+ *    hundreds of places, so the family is reset here with !important. Sizes
+ *    that were chosen for the much wider Press Start glyphs are raised below.
+ * 2. The world atlas is a full-screen game view: a slim control bar on top,
+ *    the map filling the rest, and the details panel floating over the map.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap');
+
+.evo-app {
+  --reading-font: 'DM Sans', system-ui, sans-serif;
+  --heading-font: 'Pixelify Sans', 'DM Sans', system-ui, sans-serif;
+  --pixel: var(--heading-font);
+  --wf-panel: #132326f2;
+  --wf-line: #3c5853;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 1. Typography ---------- */
+.evo-app *:not(svg):not(svg *) { font-family: var(--reading-font) !important; }
+.evo-app :is(h1, h2, h3, h4, .evo-lab-brand strong, .evo-card-heading strong,
+  .atlas-map-title strong, .evo-overline, .evo-genome-title, .evo-stat strong,
+  .atlas-hud-stats b, .evo-genesis-count, .evo-city-header-stat b) {
+  font-family: var(--heading-font) !important;
+  letter-spacing: .2px;
+}
+.evo-app :is(h1, h2) { font-weight: 600; }
+.evo-app .evo-card-heading strong { font-size: 15px; font-weight: 600; line-height: 1.3; }
+.evo-app h4 { font-size: 14px; font-weight: 600; }
+.evo-app .evo-overline { font-size: 12px; letter-spacing: 1.2px; }
+.evo-app .evo-genome-title { font-size: 13px; }
+.evo-app .evo-section-card > details > summary,
+.evo-app .evo-creator-advanced > summary { font-size: 13px; }
+.evo-app .evo-innate-gift strong { font-size: 14px; }
+.evo-app .evo-directory-rename label,
+.evo-app .evo-diagnostic-title { font-size: 12px; }
+/* Small controls that were sized for 9px pixel or mono text. */
+.evo-app :is(.evo-view-switch, .evo-layer-chips, .evo-toolbar-drawers) button,
+.evo-app .evo-map-help > summary,
+.evo-app .evo-layer-menu > summary { font-size: 12px; }
+.evo-app .evo-species-legend span,
+.evo-app .evo-terrain-upgrade button { font-size: 12px; }
+
+/* ---------- 2. Full-screen world atlas ---------- */
+.evo-app:has(.world-atlas.is-game-view) { min-height: 100dvh; }
+.world-atlas.is-game-view.evo-playground {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+}
+
+/* The control bar */
+.atlas-hud {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap;
+  min-height: 50px;
+  padding: 6px 14px;
+  background: #11201fe8;
+  border-bottom: 1px solid var(--wf-line);
+  backdrop-filter: blur(6px);
+}
+.atlas-hud .world-layer-switch { margin: 0; flex: none; }
+.atlas-hud .world-layer-switch button { min-height: 32px; padding: 4px 12px; font-size: 13px; }
+.atlas-hud-stats { display: flex; align-items: center; gap: 4px 18px; flex: 1 1 auto; min-width: 0; }
+.atlas-hud-stats > span { display: grid; grid-template-columns: auto auto; align-items: baseline; column-gap: 6px; }
+.atlas-hud-stats small { grid-column: 1 / -1; color: var(--muted-ui); font-size: 10px; font-weight: 700;
+  letter-spacing: .8px; text-transform: uppercase; line-height: 1.1; }
+.atlas-hud-stats b { color: var(--paper); font-size: 19px; font-weight: 600; line-height: 1.15; }
+.atlas-hud-stats em { color: #b8c8bf; font-size: 11px; font-style: normal; white-space: nowrap; }
+.atlas-hud-more { position: relative; }
+.atlas-hud-more > summary {
+  list-style: none; cursor: pointer; padding: 4px 9px; border: 1px solid var(--wf-line);
+  border-radius: 5px; color: #d5e2d8; font-size: 12px; font-weight: 600;
+}
+.atlas-hud-more > summary::-webkit-details-marker { display: none; }
+.atlas-hud-more[open] > summary { background: #22403b; }
+.atlas-hud-popover {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; width: min(460px, 86vw);
+  padding: 10px; background: var(--wf-panel); border: 1px solid var(--wf-line); border-radius: 7px;
+  box-shadow: 0 12px 30px #0008;
+}
+.atlas-hud-popover .evo-extra-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.atlas-hud-seed { margin: 8px 2px 0; color: var(--muted-ui); font-size: 11px; }
+.atlas-hud .evo-sim-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; }
+.atlas-hud .evo-sim-controls > button,
+.atlas-hud .evo-time-settings > summary { min-height: 32px; padding: 5px 10px; font-size: 12px; }
+.atlas-hud .evo-time-settings-panel { right: 0; left: auto; z-index: 40; }
+.atlas-panel-toggle[aria-pressed='true'] { background: #22403b; }
+.world-atlas.is-game-view > .evo-notice { position: absolute; left: 50%; top: calc(var(--wf-hud, 50px) + 70px);
+  transform: translateX(-50%); z-index: 25; margin: 0; max-width: min(640px, 90vw); }
+
+/* The map fills the window */
+.world-atlas.is-game-view {
+  --atlas-height: max(340px, calc(100dvh - var(--wf-nav, 62px) - var(--wf-hud, 50px) - var(--wf-head, 50px)));
+  position: relative;
+}
+.world-atlas.is-game-view .evo-playground-layout {
+  display: block; position: relative; margin: 0; padding: 0;
+}
+.world-atlas.is-game-view .evo-map-card {
+  position: relative; margin: 0; border: 0; border-radius: 0;
+  background: #0f2230;
+}
+.world-atlas.is-game-view .atlas-viewport,
+.world-atlas.is-game-view .strata-viewport {
+  --atlas-height: inherit;
+  height: var(--atlas-height); max-height: none; min-height: 0;
+}
+.world-atlas.is-game-view .evo-map-heading {
+  min-height: 50px; padding: 6px 14px; border-radius: 0;
+  background: #142a2b; border-bottom: 1px solid var(--wf-line);
+}
+.world-atlas.is-game-view .evo-map-heading .atlas-map-title strong { font-size: 17px; }
+
+/* Map options become a floating chip over the map's top-left corner. */
+.world-atlas.is-game-view .evo-map-settings {
+  position: absolute; top: calc(var(--wf-head, 50px) + 8px); left: 10px; z-index: 12;
+  max-width: min(720px, calc(100% - 20px));
+  background: transparent; border: 0;
+}
+.world-atlas.is-game-view .evo-map-settings > summary {
+  display: inline-block; padding: 5px 10px; border: 1px solid var(--wf-line); border-radius: 5px;
+  background: var(--wf-panel); box-shadow: 0 4px 14px #0006;
+}
+.world-atlas.is-game-view .evo-map-settings[open] {
+  max-height: calc(var(--atlas-height) - 30px); overflow: auto;
+  padding: 8px; background: var(--wf-panel); border: 1px solid var(--wf-line); border-radius: 7px;
+  box-shadow: 0 12px 30px #0008;
+}
+.world-atlas.is-game-view .evo-map-settings[open] > summary { box-shadow: none; margin-bottom: 6px; }
+
+/* Map legends, guides and the footer float along the bottom of the map. */
+.world-atlas.is-game-view .evo-map-footer {
+  position: absolute; left: 10px; bottom: 10px; z-index: 12; max-width: min(620px, calc(100% - 20px));
+  margin: 0; padding: 5px 10px; border: 1px solid var(--wf-line); border-radius: 6px;
+  background: var(--wf-panel);
+}
+.world-atlas.is-game-view .evo-season-visual {
+  position: absolute; left: 10px; bottom: 58px; z-index: 11; margin: 0;
+  background: var(--wf-panel); border-radius: 6px;
+}
+.world-atlas.is-game-view .evo-diagnostics {
+  position: absolute; left: 10px; top: calc(var(--wf-head, 50px) + 50px); z-index: 13; max-width: 420px; margin: 0;
+  background: var(--wf-panel);
+}
+.world-atlas.is-game-view .evo-map-card > .evo-notice {
+  position: absolute; left: 50%; bottom: 60px; z-index: 14; transform: translateX(-50%);
+  max-width: min(640px, 90%); margin: 0;
+}
+
+/* The details panel floats over the right side of the map. */
+.world-atlas.is-game-view :is(.evo-world-sidebar, .strata-inspector, .realm-atlas-info) {
+  position: absolute; top: calc(var(--wf-head, 50px) + 10px); right: 10px; z-index: 15;
+  width: min(340px, calc(100% - 20px));
+  max-height: calc(var(--atlas-height) - 24px);
+  overflow: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 0; margin: 0;
+  scrollbar-width: thin; scrollbar-color: #4b6660 transparent;
+}
+.world-atlas.is-game-view :is(.evo-world-sidebar, .strata-inspector, .realm-atlas-info) > .evo-section-card {
+  background: var(--wf-panel); border: 1px solid var(--wf-line); border-radius: 7px;
+  box-shadow: 0 10px 26px #0007; backdrop-filter: blur(4px);
+}
+.world-atlas.is-game-view.is-panel-hidden :is(.evo-world-sidebar, .strata-inspector, .realm-atlas-info) {
+  display: none;
+}
+
+/* Narrow screens: the panel becomes a sheet under the map. */
+@media (max-width: 760px) {
+  .atlas-hud { padding: 6px 8px; }
+  .atlas-hud-stats { order: 3; flex-basis: 100%; }
+  .world-atlas.is-game-view :is(.evo-world-sidebar, .strata-inspector, .realm-atlas-info) {
+    position: static; width: auto; max-height: none; padding: 8px;
+  }
+  .world-atlas.is-game-view .evo-map-footer { display: none; }
+  .world-atlas.is-game-view .evo-map-settings { position: static; padding: 6px 8px 0; }
+  .world-atlas.is-game-view .evo-map-settings[open] { max-height: none; }
+}
+
+/* ---------- 3. A readable minimum for small text ----------
+ * Older pages sized hints, labels and captions at 8 to 10px for monospace and
+ * pixel fonts. These groups were found by auditing every page; each gets one
+ * consistent small size instead. */
+.evo-app :is(small, label, th, th small,
+  .evo-card-heading > span, .evo-card-heading > button, .atlas-map-title small,
+  .evo-family-help, .evo-family-note, .evo-diagnostic-note, .evo-chart-footnote,
+  .evo-chart-legend button, .evo-codex-nav button, .evo-directory-actions button,
+  .evo-identity-buttons button, .evo-actions-buttons button, .evo-seed-row button,
+  .evo-quiet-button, .evo-disclosure > summary, .evo-disclosure > p, .evo-map-help > p,
+  .evo-history-summary span, .evo-family-summary span, .evo-ancestry-heading > *,
+  .evo-ancestry-legend span, .evo-awakening-labels span, .evo-innate-gift em,
+  .evo-rank-profile > p, .evo-development-culture p, .evo-development-relationships p,
+  .evo-event-small > *, .evo-diagnostic-extra > *, .evo-diagnostic-legend span,
+  .evo-codex-event span, .evo-codex-house span, .evo-genepool-axis span,
+  .evo-family-person-text > *, .evo-empty-panel strong, .evo-inspector-empty strong,
+  .evo-genome-conditions li span, .evo-nav-status small, .evo-directory-person small) {
+  font-size: 12px !important;
+  line-height: 1.45;
+}
+.evo-app .evo-genepool-conditions th small,
+.evo-app .evo-genome-loci small { font-size: 11px !important; }
+.world-atlas.is-game-view .evo-world-sidebar button { font-size: 12px !important; }
