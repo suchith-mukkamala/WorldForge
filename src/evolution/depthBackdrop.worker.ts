@@ -4,6 +4,7 @@ import {createDepthProjector} from './depthProjection';
 import {topographyForWorld} from './topography';
 import {createBlockBitmap,depthBlockView,placeBlockArt} from './blockScenery';
 import {projectWorldTree} from './worldTreeArt';
+import {surfaceGrid} from './surfaceGrid';
 
 let scene:ReturnType<typeof receiveBackdropScene>|undefined;
 self.onmessage=({data}:MessageEvent<DepthRasterRequest>)=>{
@@ -18,7 +19,8 @@ self.onmessage=({data}:MessageEvent<DepthRasterRequest>)=>{
   const hit={width,height,ids:new Uint32Array(width*height)};
   paintDepthBackdrop(ctx,hit,world,projector,density,orderedDepthTiles(world,projector,cutaway),plots,1,cutaway);
   const bitmap=canvas.transferToImageBitmap();
-  const result:DepthRasterResult={id,hit,bitmap};
+  // Copied, not transferred: the worker keeps its own cached grid.
+  const result:DepthRasterResult={id,hit,bitmap,grid:surfaceGrid(world)};
   const transfer:Transferable[]=[bitmap,hit.ids.buffer];
   if(showTree&&world.worldTree){
     const view=depthBlockView(camera),{model,at,order,unit}=projectWorldTree(world,projector,view);

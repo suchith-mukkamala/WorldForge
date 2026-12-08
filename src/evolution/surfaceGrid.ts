@@ -36,15 +36,36 @@ export const surfaceHasWater=(grid:Pick<SurfaceGrid,'openWater'|'shore'>,index:n
 
 /** Every tile has the same 8×8 visual lattice. Four-by-four simulation
  * samples are interpolated here so saves and erosion retain their grid. */
-export function surfaceGrid(world:SurfaceWorld):SurfaceGrid{
+function gridKey(world:SurfaceWorld){
   const base=terrainRenderGrid(world),season=waterSeason(world),riverlands=!!world.settings.riverlands;
   const {skylands,worldTree}=world,outflow=calderaRiver(world);
   const feeder=world.feeder??cavernFlow(world),feederKey=cavernFlowKey(feeder),feederPlan=feederKey?feeder?.plan:undefined;
   const cleared=world.rootClearings??worldTreeClearings(world),clearings=cleared.join(',');
-  const previous=cache.get(base);
-  if(previous?.season===season&&previous.riverlands===riverlands&&previous.feederKey===feederKey&&previous.feederPlan===feederPlan&&
-    previous.skylands===skylands&&previous.worldTree===worldTree&&previous.outflow===outflow&&previous.clearings===clearings)
-    return previous.grid;
+  return {base,season,riverlands,skylands,worldTree,outflow,feeder,feederKey,feederPlan,cleared,clearings};
+}
+function cachedFor(key:ReturnType<typeof gridKey>){
+  const previous=cache.get(key.base);
+  return previous?.season===key.season&&previous.riverlands===key.riverlands&&previous.feederKey===key.feederKey&&
+    previous.feederPlan===key.feederPlan&&previous.skylands===key.skylands&&previous.worldTree===key.worldTree&&
+    previous.outflow===key.outflow&&previous.clearings===key.clearings?previous.grid:undefined;
+}
+function remember(key:ReturnType<typeof gridKey>,grid:SurfaceGrid){
+  const {base,season,riverlands,feederKey,feederPlan,outflow,skylands,worldTree,clearings}=key;
+  cache.set(base,{season,riverlands,feederKey,feederPlan,outflow,skylands,worldTree,clearings,grid});
+}
+/** The grid if it is already built for this world, without building it. */
+export function cachedSurfaceGrid(world:SurfaceWorld):SurfaceGrid|undefined{
+  return cachedFor(gridKey(world));
+}
+/** Store a grid built elsewhere (the terrain worker) for this world, so the
+ * page does not build the same grid again. */
+export function primeSurfaceGrid(world:SurfaceWorld,grid:SurfaceGrid){
+  if(grid.columns===world.width*SIDE&&grid.rows===world.height*SIDE)remember(gridKey(world),grid);
+}
+export function surfaceGrid(world:SurfaceWorld):SurfaceGrid{
+  const key=gridKey(world),cached=cachedFor(key);
+  if(cached)return cached;
+  const {base,season,riverlands,skylands,worldTree,feeder,cleared}=key;
   const {width,height,tiles}=world,heights=topographyForWorld(world).heights;
   const columns=width*SIDE,rows=height*SIDE,count=columns*rows;
   const ground=new Uint16Array(count),water=new Uint8Array(count);
@@ -248,6 +269,6 @@ export function surfaceGrid(world:SurfaceWorld):SurfaceGrid{
     }
   }
   const grid={columns,rows,ground,water,material,shore,openWater,coast,shadow,rootRise,treeCover};
-  cache.set(base,{season,riverlands,feederKey,feederPlan,outflow,skylands,worldTree,clearings,grid});
+  remember(key,grid);
   return grid;
 }

@@ -309,6 +309,8 @@ export function WorldforgeApp(){
     viewport.scrollLeft=target.left;
     viewport.scrollTop=target.top;
   },[cameraPosition]);
+  const centerCameraRef=useRef(centerCamera);
+  centerCameraRef.current=centerCamera;
   const zoomAtlas=useCallback((change:(zoom:number)=>number,pointer?:Point)=>{
     const viewport=mapScrollRef.current,sheet=mapSheetRef.current;
     if(!viewport||!sheet)return;
@@ -998,11 +1000,13 @@ export function WorldforgeApp(){
       const point:AtlasPoint=orbitFocusRef.current??(island?
         {x:island.x,y:island.y,elevation:island.height}:selected??{x:Math.floor(world.width/2),
           y:Math.floor(world.height/2)});
-      centerCamera(point.x,point.y,point.elevation);
+      centerCameraRef.current(point.x,point.y,point.elevation);
     });
     return ()=>window.cancelAnimationFrame(frame);
-  },[storageReady,tab,mapView,world.width,world.height,world.settings.seed,
-    centerCamera,isMortal]);
+    // Only on entering the map or switching view. The camera functions are
+    // rebuilt whenever the terrain or the world tree changes, which happens
+    // as years pass, and must not pull the view back to the center.
+  },[storageReady,tab,mapView,world.width,world.height,world.settings.seed,isMortal]);
   useEffect(()=>{
     const target=followId===null?null:world.agents.find(a=>a.id===followId);
     if(tab==='world'&&target)centerCamera(target.x,target.y);

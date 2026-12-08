@@ -56,6 +56,7 @@ export function generateTopography(width:number,height:number,
   return {version:TOPOGRAPHY_VERSION,heights};
 }
 const legacyCache=new WeakMap<World['tiles'],Topography>();
+let lastLegacy:{seed:number;width:number;biomes:Tile['biome'][];topography:Topography}|undefined;
 /** Returns the saved topography if present, or a deterministic, cached
  * reconstruction for pre-v1.9 worlds. It never modifies a loaded world.
  */
@@ -63,9 +64,20 @@ export function topographyForWorld(world:Geography):Topography{
   if(world.topography)return world.topography;
   const cached=legacyCache.get(world.tiles);
   if(cached)return cached;
+  // Tiles are copied every year as food regrows, but the heights depend only
+  // on the biomes. Reuse the last map while they match, so older worlds keep
+  // one height map instead of a fresh one each year.
+  const last=lastLegacy,size=world.width*world.height;
+  if(last&&last.seed===world.settings.seed&&last.width===world.width&&last.biomes.length===size&&
+    world.tiles.every((tile,i)=>tile.biome===last.biomes[i])){
+    legacyCache.set(world.tiles,last.topography);
+    return last.topography;
+  }
   const generated=generateTopography(world.width,world.height,
     world.tiles,world.settings.seed);
   legacyCache.set(world.tiles,generated);
+  lastLegacy={seed:world.settings.seed,width:world.width,
+    biomes:world.tiles.map(tile=>tile.biome),topography:generated};
   return generated;
 }
 export function elevationAt(world:Geography,x:number,y:number):number|null{

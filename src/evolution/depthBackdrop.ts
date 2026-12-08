@@ -9,7 +9,7 @@ import type {DepthPicking} from './depthTerrain';
 import {pixelTerrainHash,surfaceColor} from './depthWorldArt';
 import type {World} from './engine';
 import {surfaceCoastalDepth,OCEAN_TONES} from './oceanDepth';
-import type {SurfaceWorld} from './surfaceGrid';
+import type {SurfaceGrid,SurfaceWorld} from './surfaceGrid';
 import {topographyForWorld} from './topography';
 import {woodlandCover,woodlandHabitat} from './woodland';
 import {isMultiIslandLayout} from './worldGeography';
@@ -25,7 +25,9 @@ type BackdropUpdate={full:BackdropScene}|{world?:Partial<BackdropWorld>;plots?:B
 export type DepthBackdropInput=BackdropPose&{scene:BackdropUpdate};
 export type DepthRasterRequest=DepthBackdropInput&{id:number;density:number};
 type TreeArt=PlacedArt&{art:BuildingArt&{image:ImageBitmap}};
-export type DepthRasterResult={id:number;bitmap:ImageBitmap;hit:DepthPicking;tree?:{sprite:TreeArt;order:number}};
+export type DepthRasterResult={id:number;bitmap:ImageBitmap;hit:DepthPicking;tree?:{sprite:TreeArt;order:number};
+  /** The surface grid the worker built for this frame, copied to the page. */
+  grid?:SurfaceGrid};
 
 /** Keep immutable buffers and their derived terrain caches in the worker. */
 export function depthBackdropInput({world,plots,...pose}:DepthBackdropView,

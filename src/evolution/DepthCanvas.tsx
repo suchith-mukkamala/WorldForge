@@ -25,7 +25,7 @@ import {closeDepthRaster,depthBackdropInput,orderedDepthTiles,paintDepthBackdrop
 import {AtlasWater} from './AtlasWater';
 import {fruitCycle,fruitStage} from './fruitTrees';
 import {animalCalendarTime,animalPose,surfaceAnimals,surfaceFruitAt,surfaceLifeObstacles} from './surfaceLife';
-import {surfaceGrid,VISUAL_TERRAIN_SIDE,type SurfaceGrid} from './surfaceGrid';
+import {cachedSurfaceGrid,primeSurfaceGrid,surfaceGrid,VISUAL_TERRAIN_SIDE,type SurfaceGrid} from './surfaceGrid';
 import {fitStructure,structureFootings,structureForBuilding,structureSite,surfaceHeightAt,type StructureSite} from './structureGround';
 import {buildingPlots,paintPlotOutline,type BuildingPlots} from './buildingPlots';
 import type {RiverCourse} from './riverCourses';
@@ -136,12 +136,13 @@ function renderTerrain(w:World,overlay:MapOverlay,
   ctx:CanvasRenderingContext2D,hit:DepthPicking,
   projector:Projector,blockView:SceneryView,
   sceneryDensity:number,showBuildings:boolean,street:boolean,plots:BuildingPlots|undefined,
-  exact:DepthRasterResult|undefined,preview:boolean,draftTree:boolean,cutaway:boolean,fine=false){
+  exact:DepthRasterResult|undefined,preview:boolean,draftTree:boolean,cutaway:boolean,fine=false,
+  shownGrid?:SurfaceGrid){
   const W=w.width,H=w.height,heights=topographyForWorld(w).heights,seed=w.settings.seed;
   const drainage=overlay==='watersheds'?hydrologyForWorld(w):null;
   const tiled=overlay==='terrain'||overlay==='trade';
   const ocean=tiled?surfaceCoastalDepth(w):null;
-  const grid=tiled?surfaceGrid(w):undefined,actors:DepthActor[]=[];
+  const grid=tiled?shownGrid??surfaceGrid(w):undefined,actors:DepthActor[]=[];
   const waterLinks=new Map<number,{other:number;tier:number;downstream:boolean}[]>();
   if(drainage)for(const {from,to,tier} of atlasRivers(drainage,showBuildings||overlay==='watersheds')){
     for(const [index,other] of [[from,to],[to,from]]){
@@ -413,7 +414,8 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
   const rasterWorker=useRef<Worker|null>(null);
   const backdropWorld=useRef<BackdropWorld>(undefined);
   const sentBackdrop=useRef<DepthBackdropView>(undefined);
-  const rasterJob=useRef<{id:number;geometry:unknown[];result?:DepthRasterResult}|null>(null);
+  const rasterJob=useRef<{id:number;geometry:unknown[];world:World;result?:DepthRasterResult}|null>(null);
+  const lastGrid=useRef<{seed:number;grid:SurfaceGrid}|undefined>(undefined);
   const displayedRaster=useRef<{view:string;result:DepthRasterResult}|null>(null);
   const skyArtRef=useRef<{view:string;sites:NonNullable<World['skylands']>;grid:SurfaceGrid;
     art:ReturnType<typeof prepareSkylandArt>}|null>(null);
@@ -493,7 +495,11 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
     worker.onmessage=({data}:MessageEvent<DepthRasterResult>)=>{
       rasterBusy.current=false;
       const job=rasterJob.current;
-      if(job?.id===data.id)job.result=data;
+      if(job?.id===data.id){
+        job.result=data;
+        // The worker built the same surface grid while drawing; reuse it.
+        if(data.grid)primeSurfaceGrid(job.world,data.grid);
+      }
       else closeDepthRaster(data);
       refreshRaster(value=>value+1);
     };
@@ -530,13 +536,23 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
     const landChanged=stamp?.tiles!==world.tiles&&(!stamp||
       overlay==='resources'||stamp.tiles.length!==world.tiles.length||
       stamp.tiles.some((t,i)=>t.biome!==world.tiles[i].biome));
-    const ground=showBuildings&&tiled?surfaceGrid(world):undefined;
+    // While the simulation runs, the terrain worker redraws the land after
+    // each change and builds the surface grid as it does. Until it is done,
+    // keep the last finished image and grid rather than rebuilding both here,
+    // which stalled the page whenever the land or season changed. Painting
+    // with a brush still redraws at once.
+    const worker=tiled?rasterWorker.current:null;
+    const waitForWorker=!!worker&&brush.kind==='inspect'&&!orbiting;
+    const kept=lastGrid.current?.seed===world.settings.seed?lastGrid.current.grid:undefined;
+    const grid=!tiled?undefined:cachedSurfaceGrid(world)??(waitForWorker&&kept&&
+      kept.columns===world.width*VISUAL_TERRAIN_SIDE&&kept.rows===world.height*VISUAL_TERRAIN_SIDE?kept:surfaceGrid(world));
+    if(grid)lastGrid.current={seed:world.settings.seed,grid};
+    const ground=showBuildings?grid:undefined;
     const plotKey=[world.settings.seed,structureKey,roadKey,siteKey].join('|');
     const previousPlots=plotCacheRef.current;
     const plots=ground&&(previousPlots?.ground===ground&&previousPlots.key===plotKey?
       previousPlots.plots:buildingPlots(world,ground));
     if(ground&&plots)plotCacheRef.current={ground,key:plotKey,plots};
-    const worker=tiled?rasterWorker.current:null;
     const flow=tiled?cavernFlow(world):undefined,feeder=flow?.dam===undefined?undefined:flow;
     const feederKey=cavernFlowKey(feeder);
     const outflow=tiled?calderaRiver(world):undefined;
@@ -567,7 +583,7 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
     let job=rasterJob.current;
     if(!worker||landChanged||!job||geometry.some((part,i)=>part!==job?.geometry[i])){
       if(job?.result&&job.result!==displayedRaster.current?.result)closeDepthRaster(job.result);
-      job=worker?{id:++rasterId.current,geometry}:null;
+      job=worker?{id:++rasterId.current,geometry,world}:null;
       rasterJob.current=job;
     }
     if(worker&&job&&!job.result&&!orbiting&&!rasterBusy.current){
@@ -586,7 +602,7 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
     }
     // A season or plot update may still be rasterizing. Leave the last exact
     // image in place when the camera geometry agrees.
-    const exact=worker&&!landChanged&&!orbiting&&displayedRaster.current?.view===viewKey?
+    const exact=worker&&(!landChanged||waitForWorker)&&!orbiting&&displayedRaster.current?.view===viewKey?
       displayedRaster.current.result:undefined;
     const preview=tiled&&!exact&&(!!worker||orbiting);
     const raster=exact?.id??(preview?-1:0),draftTree=showTree&&(preview||orbiting||!!worker&&!exact?.tree);
@@ -626,7 +642,7 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
       overlay==='deposits'&&stamp.deposits!==world.deposits){
       backdrop.setTransform(sceneScale,0,0,sceneScale,0,0);
       sceneryActors.current=renderTerrain(world,overlay,backdrop,picking,projector,blockView,
-        sceneScale,showBuildings,showResidents,plots,exact,preview,draftTree,cutaway,close);
+        sceneScale,showBuildings,showResidents,plots,exact,preview,draftTree,cutaway,close,grid);
     }
     stampRef.current={tiles:world.tiles,topography:world.topography,woodland,skylands:world.skylands,worldTree:world.worldTree,rootClearings:rootKey,
       terrainCells,outflow,feederPlan:feeder?.plan,
@@ -691,16 +707,16 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
       ground,season,roadKey,focusedIndex,structures,fine:close};
     const tree=sceneryActors.current.find(actor=>actor.landmark);
     const ships=vessels.flatMap(vessel=>{
-      const {x,y}=seaPoint(world.width,vessel.at),h=surfaceHeightAt(ground??surfaceGrid(world),x,y);
+      const {x,y}=seaPoint(world.width,vessel.at),h=surfaceHeightAt(grid??surfaceGrid(world),x,y);
       const sprite=blockSceneryArt(blockSailboat(vessel.heading,vessel.merchant),
         projector.projectSmooth(x,y,h),blockView,.78,!!tree);
       return sprite?[{order:projector.depth(x,y,h),sprite}]:[];
     });
     let actors:DepthActor[]=[...sceneryActors.current,...structures??[],...ships];
     if(overlay==='terrain'&&showResidents&&!preview){
-      const grid=ground??surfaceGrid(world),time=animalCalendarTime(world);
+      const shown=grid??surfaceGrid(world),time=animalCalendarTime(world);
       for(const track of surfaceAnimals(world)){
-        const pose=animalPose(track,time,false),{x,y}=pose,h=surfaceHeightAt(grid,x,y);
+        const pose=animalPose(track,time,false),{x,y}=pose,h=surfaceHeightAt(shown,x,y);
         const at=projector.projectSmooth(x,y,h);
         const here=picking.ids[Math.floor(at.y*pickScale)*picking.width+Math.floor(at.x*pickScale)];
         const index=Math.round(y)*world.width+Math.round(x);
@@ -733,11 +749,11 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
     inspectActors.current={actors:tree?[tree,...actors]:actors,faded};
     const sites=skylands;
     if(sites?.length){
-      const previous=skyArtRef.current,grid=ground??surfaceGrid(world);
+      const previous=skyArtRef.current,skyGrid=grid??surfaceGrid(world);
       const skyView=viewKey+':'+(preview||orbiting)+':'+displayScale;
-      if(previous?.view!==skyView||previous.sites!==sites||previous.grid!==grid){
-        skyArtRef.current={view:skyView,sites,grid,art:prepareSkylandArt(sites,projector,
-          blockView,grid,Math.max(1,displayScale),preview||orbiting)};
+      if(previous?.view!==skyView||previous.sites!==sites||previous.grid!==skyGrid){
+        skyArtRef.current={view:skyView,sites,grid:skyGrid,art:prepareSkylandArt(sites,projector,
+          blockView,skyGrid,Math.max(1,displayScale),preview||orbiting)};
       }
     }else skyArtRef.current=null;
     const skyArt=skyArtRef.current?.art;
