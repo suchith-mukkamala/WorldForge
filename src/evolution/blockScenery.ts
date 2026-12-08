@@ -43,6 +43,7 @@ function faceColor(color:string,light:number,tone:number):number{
 }
 
 function projectBlock(model:BlockModel,view:BlockView,unit:number,trackDepth=false){
+  unit*=model.scale??1;
   const {xx,xy,yx,yy,rise,frontX,frontY,depthX,depthY,depthZ}=view;
   const faces=model.faces.filter(f=>{
     const {dx,dy,dz}=BLOCK_FACES[f.direction];
@@ -146,7 +147,7 @@ export function blockBuildingArt(cache:Map<string,BlockStamp>,model:BlockModel,
 
 function stampBlock<Canvas extends HTMLCanvasElement|OffscreenCanvas>(model:BlockModel,view:BlockView,
   unit:number,trackDepth:boolean,canvas:()=>Canvas){
-  const density=model.sculpted?3:unit>=10?1:STAMP_DENSITY;
+  const density=model.sculpted?3:unit>=10?1:model.scale?STAMP_DENSITY*2:STAMP_DENSITY;
   const block=projectBlock(model,view,unit*density,trackDepth);
   // Size the sprite to the real projected geometry, including extended
   // footings and shore decks beyond their original fixed-size canvas.
@@ -209,7 +210,8 @@ export function paintBlockContact(ctx:CanvasRenderingContext2D,model:BlockModel,
   ctx.fillStyle='#192b2370';
   ctx.beginPath();
   for(const [i,[x,y]] of [[left,top],[right,top],[right,bottom],[left,bottom]].entries()){
-    const px=p.x+(x*view.xx+y*view.yx)*unit,py=p.y+(x*view.xy+y*view.yy)*unit;
+    const u=unit*(model.scale??1);
+    const px=p.x+(x*view.xx+y*view.yx)*u,py=p.y+(x*view.xy+y*view.yy)*u;
     if(i)ctx.lineTo(px,py);
     else ctx.moveTo(px,py);
   }

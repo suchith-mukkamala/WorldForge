@@ -10,6 +10,7 @@ import {cellPixel,firstTerrainSquare,shadeTerrainPixel,terrainPixel,
 import {CONTACT_SHADE,insetEdge,RIM_LIGHT,stampSegment,waterCrest} from './depthForm';
 import {SEA_LEVEL} from './topography';
 import {surfaceLight} from './surfaceLight';
+import {CLOSE_GROUND_MIN,paintGroundGrain,type GroundKind} from './closeGround';
 
 type Projector=ReturnType<typeof createDepthProjector>;
 const SIDE=VISUAL_TERRAIN_SIDE;
@@ -66,7 +67,7 @@ const SPARK=terrainPixel('#d8e6d9');
 export function paintDepthCells(ctx:CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D,
   hit:DepthPicking,w:SurfaceWorld,
   projector:Projector,density:number,tiles:readonly number[],sea:string,
-  tilePaint:(index:number)=>{color:string;grain:number;water:boolean},
+  tilePaint:(index:number)=>{color:string;grain:number;water:boolean;kind?:GroundKind},
   plots?:Pick<BuildingPlots,'squares'|'decoratedTiles'>,sample=1,cutaway=false,crop?:RasterCrop):void{
   const {width,height}=hit,image=ctx.createImageData(width,height);
   const pixels=new Uint32Array(image.data.buffer);
@@ -85,6 +86,10 @@ export function paintDepthCells(ctx:CanvasRenderingContext2D|OffscreenCanvasRend
   const ox=origin.x*density-(crop?.left??0),oy=origin.y*density-(crop?.top??0);
   const spanX=(Math.abs(ux)+Math.abs(vx))*SIDE,spanY=(Math.abs(uy)+Math.abs(vy))*SIDE;
   const rise=projector.riseScale/DEPTH_RISE/TERRAIN_ELEVATION_UNITS*density;
+  // Close-up rasters split each ground cell into smaller textured blocks.
+  const grainSize=Math.hypot(ux,uy)*sample;
+  const textured=!!crop&&grainSize>=CLOSE_GROUND_MIN;
+  const seed=w.settings?.seed??0;
   const level=(i:number)=>ground[i]+water[i]+(decks?.[i]??0)+(rootRise?.[i]??0);
   const seaHeight=(SEA_LEVEL-9)*TERRAIN_ELEVATION_UNITS;
   const count=SIDE/sample,offset=Math.floor(sample/2);
@@ -150,6 +155,9 @@ export function paintDepthCells(ctx:CanvasRenderingContext2D|OffscreenCanvasRend
         if(!plot&&!paint.water)seam(vertical[0],vertical[1],z,zY,wall);
       }
       pickTerrainFace(hit,top,index,pixels,color);
+      if(textured&&!plot&&paint.kind&&paint.kind!=='none')
+        paintGroundGrain(pixels,width,height,a.x,a.y,ux*sample,uy*sample,vx*sample,vy*sample,
+          color,paint.kind,x,y,seed);
       if(!plot){
         const crest=paint.water&&shore[i]===Shore.ground?waterCrest(paint.grain,x,y):0;
         const rimX=!!frontX&&(z-zX)*rise>=2;

@@ -1,3 +1,4 @@
+import {groundKind} from './closeGround';
 import type {RasterCrop} from './atlasRaster';
 import type {BuildingArt,PlacedArt} from './atlasBuildingArt';
 import {ATLAS_SEA,highlandColor} from './atlasTerrain';
@@ -75,6 +76,7 @@ export function paintDepthBackdrop(ctx:CanvasRenderingContext2D|OffscreenCanvasR
     const cover=woodlandHabitat(biome)?woodlandCover(w.woodland,index):undefined;
     const upland=settings.landforms?highlandColor(biome,heights[index],grain):undefined;
     return {color:biome==='water'?OCEAN_TONES[ocean[index]]:
-      upland??surfaceColor(biome,x,y,settings.seed,cover),grain,water:biome==='water'};
+      upland??surfaceColor(biome,x,y,settings.seed,cover),grain,water:biome==='water',
+      kind:crop?groundKind(biome,biome==='water'):undefined};
   },plots,sample,cutaway,crop);
 }

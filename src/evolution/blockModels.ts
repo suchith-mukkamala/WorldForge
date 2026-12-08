@@ -24,7 +24,9 @@ export const BLOCK_FACES=[
   {dx:0,dy:-1,dz:0,quad:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]],light:.95},
 ] as const;
 type Face={x:number;y:number;z:number;direction:number;color:string;occlusion?:number};
-export type BlockModel={key:string;faces:readonly Face[];feet:readonly Point[];footing:'stone'|'timber';sculpted?:boolean};
+export type BlockModel={key:string;faces:readonly Face[];feet:readonly Point[];footing:'stone'|'timber';sculpted?:boolean;
+  /** Size of one cube in model units. Refined close-up models use half cubes. */
+  scale?:number};
 
 const stride=32,layer=stride*stride;
 const cell=(x:number,y:number,z:number)=>x+16+(y+16)*stride+z*layer;
@@ -84,6 +86,57 @@ export function extendBlockFootings(source:BlockModel,depths:readonly number[],
   if(fittedModels.size>=260)fittedModels.delete(fittedModels.keys().next().value!);
   fittedModels.set(key,grounded);
   return grounded;
+}
+
+const refinedModels=new Map<string,BlockModel>();
+const foliage=(color:string)=>{
+  const rgb=parseInt(color.slice(1),16),r=rgb>>16,g=rgb>>8&255,b=rgb&255;
+  return g>r+6&&g-(r+b)/2>9;
+};
+function shadeHex(color:string,factor:number){
+  const rgb=parseInt(color.slice(1),16);
+  const c=(v:number)=>Math.max(0,Math.min(255,Math.round(v*factor)));
+  return '#'+((c(rgb>>16)<<16|c(rgb>>8&255)<<8|c(rgb&255))>>>0).toString(16).padStart(6,'0');
+}
+/** A close-up version of a tree with cubes half the size. Every leaf cube is
+ * split in eight, corners on the crown's outline are nibbled away so it reads
+ * rounder, a few small tufts poke out of the top, and neighboring leaves get
+ * slightly different shades. Trunks and branches keep their full cubes, split
+ * evenly. Returns the model unchanged if it has no foliage. */
+export function refineFoliage(source:BlockModel):BlockModel{
+  if(source.scale!==undefined||source.sculpted)return source;
+  const cached=refinedModels.get(source.key);
+  if(cached)return cached;
+  const cubes=new Map<number,string>();
+  for(const f of source.faces)cubes.set(cell(f.x,f.y,f.z),f.color);
+  if(![...cubes.values()].some(foliage))return source;
+  let fits=true;
+  const refined=model(source.key+':fine',grid=>{
+    for(const [index,color] of cubes){
+      const z=Math.floor(index/layer),plane=index-z*layer;
+      const x=plane%stride-16,y=Math.floor(plane/stride)-16;
+      if(x<-8||x>7||y<-8||y>7){fits=false;return;}
+      const leaf=foliage(color);
+      const open=(dx:number,dy:number,dz:number)=>!cubes.has(cell(x+dx,y+dy,z+dz));
+      for(let k=0;k<2;k++)for(let j=0;j<2;j++)for(let i=0;i<2;i++){
+        const sx=x*2+i,sy=y*2+j,sz=z*2+k;
+        const h=terrainHash(sx+sz*41,sy,6151);
+        let tone=color;
+        if(leaf){
+          const ex=open(i?1:-1,0,0),ey=open(0,j?1:-1,0),ez=k?open(0,0,1):open(0,0,-1);
+          // An outer corner: open on all three sides.
+          if(ex&&ey&&ez&&h<.72)continue;
+          tone=shadeHex(color,.93+h*.15);
+          if(k&&ez&&(ex||ey)&&h>.9)tone=shadeHex(color,1.14);
+        }
+        grid.box(sx,sy,sz,1,1,1,tone);
+        if(leaf&&k&&open(0,0,1)&&h<.07)grid.box(sx,sy,sz+1,1,1,1,shadeHex(color,1.1));
+      }
+    }
+  },0,source.footing,refinedModels);
+  const result=fits?{...refined,scale:.5}:source;
+  refinedModels.set(source.key,result);
+  return result;
 }
 
 class BlockGrid {
