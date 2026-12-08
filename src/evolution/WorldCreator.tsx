@@ -43,6 +43,7 @@ export function WorldCreator({
     volcanicWorld:current.volcanicWorld??true,
     floatingIslands:current.floatingIslands??true,
     climateEcology:current.climateEcology??true,
+    genetics:current.genetics??true,
   }));
   const update=<K extends keyof WorldSettings>(key:K,value:WorldSettings[K])=>
     setDraft(state=>({...state,[key]:value}));
@@ -217,6 +218,14 @@ export function WorldCreator({
               <span><b>CLIMATE, WEATHER & WILDLIFE</b>
                 <small>Rain shadows, river marshes and coasts follow the wind.
                   Seasons and herds respond as the years pass.</small>
+              </span>
+            </label>
+            <label className="evo-hybrid-toggle" htmlFor="evo-genetics">
+              <input id="evo-genetics" type="checkbox" checked={!!draft.genetics}
+                onChange={e=>update('genetics',e.target.checked)}/>
+              <span><b>GENES & EVOLUTION</b>
+                <small>Children inherit one copy of each gene from each parent, including
+                  hidden conditions. Peoples adapt to the lands they settle.</small>
               </span>
             </label>
             <label className="evo-hybrid-toggle" htmlFor="evo-living-biomes">

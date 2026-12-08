@@ -48,6 +48,16 @@ The **VIEW** control switches between `WorldCanvas.tsx` (overhead) and `DepthCan
 
 Keep traits keyed by stable IDs rather than UI strings. Store rank separately from mastery; record origin events, inheritance, and evolution requirements explicitly. Extend `isWorld` validation and migrations before saving new schema fields. No future trait should rely on whether its owner is onscreen.
 
+## Genetics contract (v2.41)
+
+`genetics.ts` owns heredity for worlds created with `settings.genetics`. Each `Agent` and `LineageRecord` may carry an optional `genome`: two alleles for each of nine quantitative loci (`GENE_LOCI`) and two bit masks of condition variants (`CONDITIONS`, whose order is part of the save format). A child receives one randomly chosen allele per locus from each parent, with occasional small mutations and rare new condition variants. `agent.genes` remains the expressed value of the first four loci, so every older consumer keeps reading the same field.
+
+- **No world RNG:** allele choice and mutation use a hash of world seed, child ID and locus. Births, histories and the world RNG sequence are unchanged by the genome itself.
+- **Neutral without a genome:** `geneticEffects` returns exactly neutral multipliers for anyone without a genome. Worlds without `settings.genetics` never receive genomes or `geneHistory`, so older saves simulate exactly as before.
+- **People created outside birth** (founders, summons, newcomers, custom mortals) receive `founderGenome`, which preserves their existing four gene values and adds species-based starting points for the new traits. `materializeGenomes` runs at world creation and at the start of each year.
+- **Effects** act through ordinary biology: metabolism, foraging, recovery, lifespan, fertility, plague risk and harm, and climate strain from the tile's biome (blended with local temperature in climate worlds). Conditions never kill directly; they wear down health and energy like other hardships.
+- **Gene pool history** is sampled every five years per species, capped at 240 samples, and validated by `isGeneHistory`.
+
 ## Performance contracts
 
 - The world canvas limits visible sprites, applies view bounds, and caches settled scenery when its visible signature is unchanged.
@@ -58,6 +68,6 @@ Keep traits keyed by stable IDs rather than UI strings. Store rank separately fr
 ## Validation
 
 Every PR: `npm run build`, `npm test`, `npm run test:release-smoke`.
-Weekly/manual stress: `npm run test:long-simulation`, `npm run test:population-sweep`, `npm run test:daily-life-sweep`.
+Weekly/manual stress: `npm run test:long-simulation`, `npm run test:population-sweep` (add `--genetics` for genetics worlds), `npm run test:daily-life-sweep`, `npm run test:genetics-sweep`.
 
 The tests must cover deterministic seeds, save round trips and migrations, world invariants, age/calendar boundaries, population and ecology, and presentation independence.

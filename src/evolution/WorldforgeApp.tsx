@@ -59,6 +59,8 @@ import {freshWorldSeed} from './worldSeeds';
 import {DEFAULT_WORLD_LAYOUT,geographyForSeed,isMultiIslandLayout,
   WORLD_LAYOUT_NAMES} from './worldGeography';
 import {EvolutionHistory} from './EvolutionHistory';
+import {GenePoolView} from './GenePoolView';
+import {GeneticProfile} from './GeneticProfile';
 import {WorldFamily} from './WorldFamily';
 import {PeopleDirectory} from './PeopleDirectory';
 import {DivineCodex} from './DivineCodex';
@@ -102,11 +104,11 @@ function initialWorld():World{
   return createWorld({...DEFAULT_SETTINGS,layout:DEFAULT_WORLD_LAYOUT,
     livingBiomes:true,regionalGeography:true,regionalBiomes:true,riverlands:true,
     landforms:DEFAULT_LANDFORMS,terrainCells:true,floatingIslands:true,worldTree:true,
-    climateEcology:true,volcanicWorld:true,
+    climateEcology:true,volcanicWorld:true,genetics:true,
     seed:typeof window==='undefined'?DEFAULT_SETTINGS.seed:freshWorldSeed(DEFAULT_SETTINGS.seed),
   });
 }
-type Tab='world'|'creator'|'history'|'family'|'people'|'knowledge'|'codex'|'powers'|
+type Tab='world'|'creator'|'history'|'genes'|'family'|'people'|'knowledge'|'codex'|'powers'|
   'settlements'|'culture'|'descent'|'underworld'|'stacked';
 type AtlasPoint=Point&{elevation?:number;closeup?:boolean};
 const format=(n:number)=>n.toLocaleString('en-US');
@@ -1145,7 +1147,7 @@ export function WorldforgeApp(){
               ['people','◉ PEOPLE'],['family','♡ FAMILIES'],
               ['knowledge','✧ EXPEDITIONS & KNOWLEDGE'],
               ['culture','⚖ BELIEFS & GOVERNMENT'],
-              ['codex','✦ DIVINE CODEX'],['history','≋ HISTORY']] as const)
+              ['codex','✦ DIVINE CODEX'],['genes','⚘ GENE POOL'],['history','≋ HISTORY']] as const)
               .map(([page,title])=><button key={page}
                 className={tab===page?'active':''}
                 aria-current={tab===page?'page':undefined}
@@ -1165,6 +1167,7 @@ export function WorldforgeApp(){
     tab==='creator'?<WorldCreator key={world.settings.seed+'-'+world.year}
       current={world.settings} onCreate={startWorld} onReturn={()=>navigate('world')}/>:
     tab==='history'?<EvolutionHistory world={world}/>:
+    tab==='genes'?<GenePoolView world={world}/>:
     tab==='settlements'?<Suspense fallback={<main className="evo-history-page" role="status">
       Opening the settlement atlas…</main>}><SettlementView world={world}
       selectedId={selectedSettlementId} onFindOnMap={findSettlement}
@@ -1718,6 +1721,7 @@ export function WorldforgeApp(){
                 <details className="evo-person-details">
                   <summary>✧ TRAITS, FAMILY & KNOWLEDGE</summary>
                   <RankProfile seed={world.settings.seed} person={agent} compact/>
+                  <GeneticProfile person={agent}/>
                 <div className="evo-individual-facts">
                   <span>Maturity <b>{Math.round(traitProfile(agent.ancestry).maturity)} years</b></span>
                   <span>Typical lifespan <b>{Math.round(traitProfile(agent.ancestry).lifespan)} years</b></span>

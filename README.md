@@ -6,6 +6,8 @@ Worldforge began as Evolution Lab (Lab 04) in [CircuitBuilder](https://github.co
 
 ## What you can do
 
+- **v2.41.0 — Genes & Evolution** gives every person two copies of each gene, one from each parent, so variation survives across generations instead of averaging away. Five new traits join vigor, curiosity, fertility and sociability: cold tolerance, heat tolerance, longevity, immunity and stature. Nine inherited conditions can hide in carriers for generations. Some are harmful (brittle bones, barren line, night blindness, the late-onset shaking sickness), some helpful (keen senses, iron gut, long line), and some mixed (marsh blood protects carriers from plague but harms those with two copies; pale skin suffers in heat). Peoples slowly adapt to the climate where they settle. Open **Explore → Gene Pool** to follow each people's traits through time, and a person's profile to see both copies of every gene. New worlds turn this on by default; older worlds are unchanged.
+
 - **v2.40.2 — Faster Terrain Rendering** reuses terrain already loaded by background workers, draws fewer pixels during close-up refreshes, and speeds up the square terrain and scenery rasterizers.
 
 - **v2.40.1 — Smoother Atlas & Movement** draws detailed characters in the visible close-up and builds the World Tree in a background worker. The camera uses a quick terrain preview during rotation. Overhead camera follow now tracks moving people, and paused rooms and trails rest when their scene is still.
@@ -171,6 +173,9 @@ npm run test:daily-life-sweep -- 40
 # Longer optional demographic survey (12 seeds × 250 years):
 npm run test:population-sweep -- 250
 npm run test:expedition-benchmark -- 31 240
+# Gene pool and climate adaptation for one seed (seed, years, on|off):
+npm run test:genetics-sweep -- 31 500 on
+npm run test:population-sweep -- 120 --genetics
 ```
 
 The long-run simulation is intentionally more expensive than unit tests. The simulation has no artificial population ceiling, but your hardware and available world tiles still bound what can run efficiently.
@@ -185,7 +190,7 @@ The long-run simulation is intentionally more expensive than unit tests. The sim
 
 ## Project roadmap
 
-- **Current** — v2.32.0 generates distinct Underworld layouts from the world seed and adds waterfalls, mineral reefs, and stepped cliffs. GitHub Pages publishes compiled Vite output under `/WorldForge/`.
+- **Current** — v2.41.0 returns to WorldForge's roots as an evolution simulator with diploid genes, inherited conditions and climate adaptation. GitHub Pages publishes compiled Vite output under `/WorldForge/`.
 - **Play:** observe from the atlas, intervene in God Mode, or Descend as a mortal and walk the same world. Press **P** on the atlas to pause or resume time, and **?** for that hint. Mortal exploration keeps its own keys.
 - **Future visual direction** — Keep the pixel-art atlas and Descend view. Later, explore procedurally generated planets, additional realms, and interplanetary travel. Inhabiting an existing resident remains a future option.
 
@@ -205,6 +210,7 @@ The long-run simulation is intentionally more expensive than unit tests. The sim
 - `src/evolution/calendar.ts` and `dailyLife.ts`: canonical day/week/month/year stepping; daily plan execution, bounded weekly schedules and voluntary contextual conversations, monthly movement for non-planners, annual biology and economic production. Playback increments cross the same ordered boundaries.
 - `src/evolution/knowledge.ts` and `KnowledgeCodex.tsx`: seeded sites, inherited ruins, individual knowledge and lineage histories, perilous expeditions, artifacts, expedition logs, interpersonal teaching and written archives. `mind.ts` handles independent expedition choices and preparation.
 - `src/evolution/density.ts`: deterministic physical capacity for settlement neighborhoods and resident indexes; population scales with developed habitat instead of requiring every person to have a separate tile.
+- `src/evolution/genetics.ts`, `GenePoolView.tsx` and `GeneticProfile.tsx`: diploid genomes, inherited conditions, climate strain, gene pool history and the views that show them.
 - `src/evolution/divine.ts`: divine actions and their consequences.
 - `src/evolution/storage.ts`: versioned checksummed browser snapshots, recovery and older-world compatibility.
 - `src/evolution/topography.ts`: deterministic, validated heightfields stored in new worlds and regenerated lazily for older saves; the same data drives both map views and opt-in terrain physics.

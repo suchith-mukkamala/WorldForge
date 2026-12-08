@@ -211,6 +211,7 @@ export function intervene(previous:World,action:DivineAction):World{
     const restored:Agent={id:past.id,species:past.species,
       ancestry:{...past.ancestry},generation:past.generation,x:at.x,y:at.y,
       born:past.born,age,energy:95,health:100,genes:{...past.genes},
+      ...(past.genome?{genome:past.genome}:{}),
       knowledge:past.knownKnowledge?.map(k=>({...k})),
       ...(past.parents?{parents:[...past.parents] as [number,number]}:{}),
       mind:initialMind(w.year)};

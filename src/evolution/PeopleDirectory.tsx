@@ -8,6 +8,7 @@ import {JOB_LABELS} from './economy';
 import {guildOf} from './institutions';
 import {PixelPortrait} from './PixelPortrait';
 import {RankBadge,RankProfile} from './RankProfile';
+import {GeneticProfile} from './GeneticProfile';
 import {potentialRank,TRAIT_RANKS,type TraitRank} from './traitRanks';
 import {innateTrait,INNATE_TRAIT_CATALOG,INNATE_TRAIT_INFO,
   TRAIT_DOMAINS,TRAIT_DOMAIN_INFO,type TraitDomain} from './innateTraits';
@@ -308,6 +309,7 @@ export function PeopleDirectory({world,selectedId,onOpen,onFavorite,
               </div>
             </div>
             <RankProfile seed={world.settings.seed} person={alive??focused}/>
+            <GeneticProfile person={alive??focused}/>
             <div className="evo-directory-actions">
               <button onClick={()=>onFavorite(focused.id)}
                 aria-pressed={isPersonFavorite(world,focused.id)}>
