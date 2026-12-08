@@ -204,3 +204,15 @@
 .evo-app .evo-genepool-conditions th small,
 .evo-app .evo-genome-loci small { font-size: 11px !important; }
 .world-atlas.is-game-view .evo-world-sidebar button { font-size: 12px !important; }
+
+/* ---------- 4. Time of day ---------- */
+.atlas-light-choice { display: inline-flex; border: 1px solid var(--wf-line); border-radius: 5px; overflow: hidden; }
+.atlas-light-choice button { border: 0; border-radius: 0; margin: 0; padding: 4px 9px; }
+.atlas-light-choice button + button { border-left: 1px solid var(--wf-line); }
+.atlas-light-choice button.is-on { background: #22403b; color: var(--paper); }
+/* Weather and water are drawn on their own layers, so they are toned here. */
+.atlas-sheet[data-time='morning'] :is(.atlas-clouds, .atlas-water) { filter: sepia(.18) saturate(1.05) brightness(1.03); }
+.atlas-sheet[data-time='evening'] .atlas-clouds { filter: sepia(.5) saturate(1.6) hue-rotate(-14deg) brightness(1.02); }
+.atlas-sheet[data-time='evening'] .atlas-water { filter: sepia(.2) brightness(.9); }
+.atlas-sheet[data-time='night'] .atlas-clouds { filter: brightness(.38) saturate(.6) hue-rotate(18deg); }
+.atlas-sheet[data-time='night'] .atlas-water { filter: brightness(.55) saturate(.7); }

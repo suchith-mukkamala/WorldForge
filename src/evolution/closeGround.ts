@@ -3,7 +3,8 @@ import {rasterFace} from './depthTerrain';
 import {shadeTerrainPixel,terrainPixel} from './terrainCellArt';
 
 /** What the ground is made of, for the close-up texture pass. */
-export type GroundKind='grass'|'meadow'|'leaf'|'sand'|'rock'|'snow'|'ash'|'mud'|'none';
+export type GroundKind='grass'|'meadow'|'leaf'|'sand'|'rock'|'snow'|'ash'|'mud'|
+  'glowroot'|'crystal'|'none';
 
 export function groundKind(biome:Biome,water:boolean):GroundKind{
   if(water)return 'none';
@@ -20,6 +21,11 @@ export function groundKind(biome:Biome,water:boolean):GroundKind{
   }
 }
 
+/** Underworld ground, by RealmBiome number: basalt, ember, lava, steam,
+ * glowroot, crystal, chalk, sea. Lava and the sea keep their own look. */
+const REALM_GROUND:readonly GroundKind[]=['rock','ash','none','rock','glowroot','crystal','sand','none'];
+export const realmGroundKind=(biome:number):GroundKind=>REALM_GROUND[biome]??'none';
+
 type Look={roughness:number;tufts:number;pebbles:number;flowers:number;blade:number};
 const LOOKS:Record<GroundKind,Look>={
   meadow:{roughness:.16,tufts:.2,pebbles:.01,flowers:.025,blade:1.2},
@@ -30,10 +36,14 @@ const LOOKS:Record<GroundKind,Look>={
   rock:{roughness:.2,tufts:.03,pebbles:.09,flowers:0,blade:1.08},
   snow:{roughness:.06,tufts:.04,pebbles:.025,flowers:0,blade:.9},
   ash:{roughness:.16,tufts:0,pebbles:.08,flowers:0,blade:1},
+  glowroot:{roughness:.18,tufts:.22,pebbles:.01,flowers:.06,blade:1.1},
+  crystal:{roughness:.14,tufts:0,pebbles:.1,flowers:0,blade:1},
   none:{roughness:0,tufts:0,pebbles:0,flowers:0,blade:1},
 };
 const PEBBLE=terrainPixel('#8f918a'),PEBBLE_LIT=terrainPixel('#b9b9ad');
 const EMBER=terrainPixel('#c9653f');
+const SHARD=terrainPixel('#7fd3d6'),SHARD_LIT=terrainPixel('#d6fbf4');
+const SPORES=['#8ff0c8','#c6f58a','#7fd8f0'].map(terrainPixel);
 const PETALS=['#e9d98a','#e6a8b0','#f1ede0','#b9a6dd'].map(terrainPixel);
 
 /** Smallest cell, in raster pixels, that gets subdivided. Below this the
@@ -68,7 +78,7 @@ export function paintGroundGrain(pixels:Uint32Array,width:number,height:number,
     let shade=1+(h-.5)*look.roughness*(n===2?1.1:2);
     let fill=color;
     if(g<look.pebbles){
-      fill=kind==='ash'&&h>.8?EMBER:PEBBLE;
+      fill=kind==='ash'&&h>.8?EMBER:kind==='crystal'?SHARD:PEBBLE;
       shade=1;
     }
     if(fill!==color||Math.abs(shade-1)>.015){
@@ -77,9 +87,15 @@ export function paintGroundGrain(pixels:Uint32Array,width:number,height:number,
       corners[2].x=px+sux+svx;corners[2].y=py+suy+svy;
       corners[3].x=px+svx;corners[3].y=py+svy;
       rasterFace(dims,corners,pixels,fill===color?shadeTerrainPixel(color,shade):fill);
-      if(fill===PEBBLE&&sub>=3){
+      if((fill===PEBBLE||fill===SHARD)&&sub>=3){
         const cx=Math.round(px+(sux+svx)/2),cy=Math.round(py+(suy+svy)/2)-1;
-        if(cx>=0&&cy>=0&&cx<width&&cy<height)pixels[cy*width+cx]=PEBBLE_LIT;
+        // Crystal grit rises as a short bright shard instead of a flat stone.
+        const rise=fill===SHARD?Math.max(1,Math.round(sub*.8)):0;
+        for(let k=0;k<=rise;k++){
+          const y=cy-k;
+          if(cx>=0&&y>=0&&cx<width&&y<height)pixels[y*width+cx]=fill===SHARD&&k<rise?SHARD:
+            fill===SHARD?SHARD_LIT:PEBBLE_LIT;
+        }
       }
     }
     if(fill!==color||g>=look.pebbles+look.tufts)continue;
@@ -88,7 +104,8 @@ export function paintGroundGrain(pixels:Uint32Array,width:number,height:number,
     const bx=Math.round(px+sux*(.2+h*.6)+svx*(.2+r*.6)),by=Math.round(py+suy*(.2+h*.6)+svy*(.2+r*.6));
     const tall=lift+(h>.6?1:0)+(kind==='mud'?1:0);
     const blade=shadeTerrainPixel(color,kind==='snow'?.82:1.16+h*.14);
-    const tip=look.flowers&&g<look.pebbles+look.flowers?PETALS[Math.floor(h*PETALS.length)]:
+    const petals=kind==='glowroot'?SPORES:PETALS;
+    const tip=look.flowers&&g<look.pebbles+look.flowers?petals[Math.floor(h*petals.length)]:
       shadeTerrainPixel(color,1.3);
     const thick=sub>=7?2:1;
     for(let k=0;k<=tall;k++){

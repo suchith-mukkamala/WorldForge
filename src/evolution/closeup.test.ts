@@ -1,5 +1,7 @@
 import {describe,expect,it} from 'vitest';
-import {blockProp,refineFoliage} from './blockModels';
+import {blockBuilding,blockProp,refineFoliage,refineMasonry} from './blockModels';
+import {COSTS,type Building} from './construction';
+import {SCENE_LIGHT,TIMES_OF_DAY} from './sceneLighting';
 import {CLOSE_GROUND_MIN,groundKind,paintGroundGrain,type GroundKind} from './closeGround';
 import {terrainPixel} from './terrainCellArt';
 
@@ -49,5 +51,32 @@ describe('v2.43: refined trees',()=>{
   it('leaves models without leaves as they are',()=>{
     const boulder=blockProp('boulder',1);
     expect(refineFoliage(boulder)).toBe(boulder);
+  });
+});
+
+describe('v2.44: refined buildings',()=>{
+  it('splits a house into half-size cubes with shaded courses',()=>{
+    const house:Building={id:1,type:'house',x:4,y:4,culture:'human',stage:'complete',condition:100,
+      progress:100,started:0,spent:{...COSTS.house.materials},labor:COSTS.house.labor};
+    const model=blockBuilding(house,0);
+    const fine=refineMasonry(model);
+    expect(fine.scale).toBe(.5);
+    expect(new Set(fine.faces.map(f=>f.color)).size)
+      .toBeGreaterThan(new Set(model.faces.map(f=>f.color)).size);
+    // Same footprint: the half-size feet span twice as many cells.
+    const span=(feet:readonly {x:number}[])=>Math.max(...feet.map(f=>f.x))-Math.min(...feet.map(f=>f.x))+1;
+    expect(span(fine.feet)).toBe(span(model.feet)*2);
+    expect(refineMasonry(model)).toBe(fine);
+  });
+});
+
+describe('v2.44: scene lighting',()=>{
+  it('defines every time of day, with shadows by day and glows at night',()=>{
+    for(const time of TIMES_OF_DAY)expect(SCENE_LIGHT[time]).toBeDefined();
+    expect(SCENE_LIGHT.noon.tint).toBeUndefined();
+    expect(SCENE_LIGHT.noon.glow).toBe(0);
+    expect(SCENE_LIGHT.night.glow).toBe(1);
+    // Morning light comes from the other side of evening light.
+    expect(Math.sign(SCENE_LIGHT.morning.shadow!.lean)).toBe(-Math.sign(SCENE_LIGHT.evening.shadow!.lean));
   });
 });

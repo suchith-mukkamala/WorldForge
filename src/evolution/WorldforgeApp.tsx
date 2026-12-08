@@ -1,3 +1,4 @@
+import {TIMES_OF_DAY,TIME_OF_DAY_LABEL,type TimeOfDay} from './sceneLighting';
 import {ATLAS_PERSON_SIZE} from './personSpriteScale';
 import {calderaRiver} from './caldera';
 import {enableVolcanicWorld,ventHasGround,volcanicIslandName,volcanoName} from './volcanicGeography';
@@ -224,6 +225,16 @@ export function WorldforgeApp(){
   const [skySelection,setSkySelection]=useState<Skyland|null>(null);
   const [showSkylands,setShowSkylands]=useState(false);
   const [showClouds,setShowClouds]=useState(true);
+  const [timeOfDay,setTimeOfDay]=useState<TimeOfDay>(()=>{
+    try{
+      const saved=localStorage.getItem('worldforge-time-of-day');
+      return TIMES_OF_DAY.includes(saved as TimeOfDay)?saved as TimeOfDay:'noon';
+    }catch{return 'noon';}
+  });
+  const chooseTimeOfDay=(value:TimeOfDay)=>{
+    setTimeOfDay(value);
+    try{localStorage.setItem('worldforge-time-of-day',value);}catch{/* private mode */}
+  };
   const visibleSkylands=overlay==='terrain'&&showSkylands&&brush.kind==='inspect';
   const [selectedAgentId,setSelectedAgentId]=useState<number|null>(null);
   const [followId,setFollowId]=useState<number|null>(null);
@@ -780,19 +791,24 @@ export function WorldforgeApp(){
     const root=document.documentElement;
     const parts=[['--wf-nav','.evo-lab-nav'],['--wf-hud','.atlas-hud'],
       ['--wf-head','.world-atlas .evo-map-heading']] as const;
+    // Each layer mounts its own heading, sometimes a frame after this runs,
+    // so the bars are looked up afresh whenever anything in the atlas resizes.
+    const observer=new ResizeObserver(()=>measure());
+    const watched=new Set<Element>();
     const measure=()=>{
       for(const [name,selector] of parts){
         const element=document.querySelector(selector);
-        if(element)root.style.setProperty(name,Math.round(element.getBoundingClientRect().height)+'px');
+        if(!element)continue;
+        if(!watched.has(element)){watched.add(element);observer.observe(element);}
+        const height=Math.round(element.getBoundingClientRect().height);
+        if(height>0)root.style.setProperty(name,height+'px');
       }
     };
+    const atlas=document.querySelector('.world-atlas');
+    if(atlas)observer.observe(atlas);
     measure();
-    const observer=new ResizeObserver(measure);
-    for(const [,selector] of parts){
-      const element=document.querySelector(selector);
-      if(element)observer.observe(element);
-    }
-    return ()=>observer.disconnect();
+    const frame=requestAnimationFrame(measure);
+    return ()=>{observer.disconnect();cancelAnimationFrame(frame);};
   },[mapPage,tab,world.descent?.mode]);
   // Choosing a new person or place brings the tucked-away details panel back.
   useEffect(()=>{if(selectedAgentId!==null||selected)setPanelHidden(false);},[selectedAgentId,selected]);
@@ -1391,6 +1407,11 @@ export function WorldforgeApp(){
 
               {overlay==='terrain'&&<button type="button" className={showClouds?'is-on':''}
                 aria-pressed={showClouds} onClick={()=>setShowClouds(value=>!value)}>Weather</button>}
+              {overlay==='terrain'&&mapView==='depth'&&<span className="atlas-light-choice" role="group"
+                aria-label="Time of day">
+                {TIMES_OF_DAY.map(t=><button type="button" key={t} className={timeOfDay===t?'is-on':''}
+                  aria-pressed={timeOfDay===t} onClick={()=>chooseTimeOfDay(t)}>{TIME_OF_DAY_LABEL[t]}</button>)}
+              </span>}
               {mapView==='depth'&&<button className={advancedView?'is-on':''}
                 aria-expanded={advancedView} aria-controls="evo-camera-panel"
                 onClick={()=>setAdvancedView(v=>!v)}>◌ CAMERA</button>}
@@ -1533,7 +1554,7 @@ export function WorldforgeApp(){
             onLocate={index=>locateAtlasPoint({x:index%world.width,y:Math.floor(index/world.width)},ATLAS_TOWN_ZOOM)}
             onStart={mouth=>{navigate('descent');setDescentRiver(mouth);}}/>}
           <div className="evo-map-scroll atlas-viewport surface-atlas-viewport" ref={mapScrollRef}>
-            <div className="atlas-sheet" ref={mapSheetRef}
+            <div className="atlas-sheet" ref={mapSheetRef} data-time={mapView==='depth'&&overlay==='terrain'?timeOfDay:undefined}
               style={{width:'min('+zoom*100+'%, calc(var(--atlas-height) * '+zoom*mapAspect+'))'}}>
               {mapView==='overhead'?<WorldCanvas world={world} brush={brush}
                 overlay={overlay} zoom={zoom} speed={speed} fillWidth river={showRivers?chartedRiver:undefined}
@@ -1546,7 +1567,7 @@ export function WorldforgeApp(){
                   showSkylands={visibleSkylands} showClouds={showClouds} onSkyland={id=>findSkyland(id,false)}
                   onEdit={brushAt} relief={RELIEF_LEVELS[reliefLevel]}
                   camera={{yaw:orbitYaw,pitch:activeCameraPitch}} orbiting={orbiting}
-                  followId={followId} personId={selectedAgentId}
+                  followId={followId} personId={selectedAgentId} timeOfDay={timeOfDay}
                   onFollowPosition={centerCamera}/>}
               {!closeup&&world.settlements.length>0&&
                 <AtlasSettlementMarkers towns={world.settlements}

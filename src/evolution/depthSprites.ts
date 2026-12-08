@@ -51,8 +51,11 @@ export function paintDepthPerson(ctx:Painter,a:Agent,
     paintVoxelPerson(ctx,a,p,view,DEPTH_PERSON_UNIT,facing,walking?stride:0,pose);
     if(showGlow&&a.awakening&&a.innateTrait){
       const color=TRAIT_DOMAIN_INFO[INNATE_TRAIT_INFO[a.innateTrait].domain].color;
-      draw(ctx,color,p.x-w/2-2,p.y-h,2,2);
-      draw(ctx,color,p.x+w/2+1,p.y-h-2,2,2);
+      // Two small sparks beside the head. Kept small: up close the canvas
+      // is magnified many times.
+      ctx.fillStyle=color;
+      ctx.fillRect(p.x-w/2-.9,p.y-h,.6,.6);
+      ctx.fillRect(p.x+w/2+.3,p.y-h-.8,.6,.6);
     }
     return;
   }

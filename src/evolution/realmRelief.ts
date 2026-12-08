@@ -9,6 +9,7 @@ import {shadeTerrainPixel,terrainPixel} from './terrainCellArt';
 import {VISUAL_TERRAIN_SIDE} from './terrainCells';
 import {RealmBiome,type RealmMap} from './underworld';
 import {realmFloorPixels} from './underworldArt';
+import {CLOSE_GROUND_MIN,paintGroundGrain,realmGroundKind} from './closeGround';
 
 export type RealmRasterRequest={id:number;projection:RealmProjection;map?:RealmMap;crop?:RasterCrop};
 export type RealmRasterResult={id:number;pixels:Uint32Array<ArrayBuffer>;hit:DepthPicking};
@@ -100,6 +101,8 @@ export function rasterizeRealm({id,projection,crop}:RealmRasterRequest,
   const vx=south.x*densityX/SIDE,vy=south.y*densityY/SIDE;
   const rise=projection.rise*densityY,spanX=Math.abs(ux)+Math.abs(vx),spanY=Math.abs(uy)+Math.abs(vy);
   const step=frontX<0?-1:1;
+  // Close-up crops split each floor cell into smaller textured blocks.
+  const textured=!!crop&&Math.hypot(ux,uy)>=CLOSE_GROUND_MIN;
   for(let row=0;row<rows;row++){
     const y=frontY<0?rows-row-1:row;
     let first=0,last=columns;
@@ -137,6 +140,10 @@ export function rasterizeRealm({id,projection,crop}:RealmRasterRequest,
           spill?cataract[(stripe+2)%4]:shadeTerrainPixel(ink,molten?.92:.75+(y&3)*.02),!molten&&!spill);
       }
       pickTerrainFace(hit,top,tile,pixels,ink);
+      if(textured&&!molten){
+        const kind=realmGroundKind(map.biomes[tile]);
+        if(kind!=='none')paintGroundGrain(pixels,width,height,a.x,a.y,ux,uy,vx,vy,ink,kind,x,y,7919);
+      }
     }
   }
   return {id,pixels,hit};

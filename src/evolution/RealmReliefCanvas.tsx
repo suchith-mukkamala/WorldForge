@@ -299,8 +299,10 @@ export function RealmReliefCanvas({map,projection,camera,day,onSelect,selected,s
       }}/>
     {map.fords.size>0&&<canvas ref={fords} className="strata-fords" aria-hidden="true"
       hidden={!current} data-crossings={fordKey}/>}
+    {/* The shimmer layer covers the whole map at low resolution. Up close
+      its pixels would become large squares, so the close-up hides it. */}
     <RealmAmbientCanvas points={glimmers} tracks={tracks} width={projection.width} height={projection.height}
-      unit={projection.blockScale} hidden={!current}/>
+      unit={projection.blockScale} hidden={!current||zoom>=7}/>
     {current&&displayed&&residents?.map(resident=>{
       const p=realmPropPoint(map,projection,resident.index),{hit,scenery}=displayed;
       if(!visibleGround(p,resident.index,hit,hit.width/projection.width,hit.height/projection.height))return null;
