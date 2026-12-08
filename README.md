@@ -6,6 +6,16 @@ Worldforge began as Evolution Lab (Lab 04) in [CircuitBuilder](https://github.co
 
 ## What you can do
 
+- **v2.45.0 — Peoples** lets a species split into peoples of its own in worlds with **GENES & EVOLUTION**. When a group of towns stays apart long enough for its genes to drift clearly away from the rest, it becomes a new people with a name drawn from what sets it apart, such as the Frost Dwarves of Ironhold. Peoples of the same species can still have children together, though less often. The **Gene Pool** tab shows a family tree of every people, the ones that died out included, and a person's genetic profile names the people they belong to. Worlds made before genetics existed can now **awaken genes** from the **Gene Pool** tab: everyone alive gets genes built from the traits they already have, so nothing changes on the day, and from then on traits are inherited. Up close, Underworld crystals, spires and fungus switch to half-size cubes with chipped corners and faceted shading. The **Places** menu no longer opens under the details panel, and the top bars take less room on phones.
+
+- **v2.44.0 — Light & Shadow** adds a time of day to the Surface atlas. Choose **Morning**, **Noon**, **Evening** or **Night** in **Map options**. Trees, buildings and people cast shadows that follow the sun, morning and evening warm the scene, and at night the land darkens while homes glow. The choice is only visual and is remembered between visits. Up close, buildings switch to half-size cubes with stone courses, planks and shingles, and the Underworld floor gets the same fine texture as the Surface, with glowroot sprouts and crystal grit. The selection pin and gift markers stay small when zoomed in, the details panel no longer covers the Underworld controls, and the Underworld's low-resolution shimmer is hidden in close-up.
+
+- **v2.43.0 — Close-Up Detail** adds finer detail as you zoom into the Surface atlas. Ground cells split into smaller blocks with grass blades, pebbles, wildflowers and embers that suit each biome. Trees switch to cubes half the size, with rounder crowns, small leaf tufts and varied leaf shades. Weather clouds thin out from street zoom and clear up close, the seasonal haze is lighter near the ground, and fish become small swimming shapes instead of flat squares. The map at normal zoom is unchanged.
+
+- **v2.42.0 — Full-Screen Atlas** turns the world atlas into a game view. The map fills the window under a slim control bar with the date, population, towns and playback. Place and person details float over the map and can be tucked away with **Details**. Map options, help and notices float on the map instead of pushing it down. The whole interface now uses two typefaces, DM Sans for reading and Pixelify Sans for headings, with a readable minimum size for small labels.
+
+- **v2.41.0 — Genes & Evolution** gives every person two copies of each gene, one from each parent, so variation survives across generations instead of averaging away. Five new traits join vigor, curiosity, fertility and sociability: cold tolerance, heat tolerance, longevity, immunity and stature. Nine inherited conditions can hide in carriers for generations. Some are harmful (brittle bones, barren line, night blindness, the late-onset shaking sickness), some helpful (keen senses, iron gut, long line), and some mixed (marsh blood protects carriers from plague but harms those with two copies; pale skin suffers in heat). Peoples slowly adapt to the climate where they settle. Open **Explore → Gene Pool** to follow each people's traits through time, and a person's profile to see both copies of every gene. New worlds turn this on by default; older worlds are unchanged.
+
 - **v2.40.2 — Faster Terrain Rendering** reuses terrain already loaded by background workers, draws fewer pixels during close-up refreshes, and speeds up the square terrain and scenery rasterizers.
 
 - **v2.40.1 — Smoother Atlas & Movement** draws detailed characters in the visible close-up and builds the World Tree in a background worker. The camera uses a quick terrain preview during rotation. Overhead camera follow now tracks moving people, and paused rooms and trails rest when their scene is still.
@@ -171,6 +181,9 @@ npm run test:daily-life-sweep -- 40
 # Longer optional demographic survey (12 seeds × 250 years):
 npm run test:population-sweep -- 250
 npm run test:expedition-benchmark -- 31 240
+# Gene pool and climate adaptation for one seed (seed, years, on|off):
+npm run test:genetics-sweep -- 31 500 on
+npm run test:population-sweep -- 120 --genetics
 ```
 
 The long-run simulation is intentionally more expensive than unit tests. The simulation has no artificial population ceiling, but your hardware and available world tiles still bound what can run efficiently.
@@ -185,7 +198,7 @@ The long-run simulation is intentionally more expensive than unit tests. The sim
 
 ## Project roadmap
 
-- **Current** — v2.32.0 generates distinct Underworld layouts from the world seed and adds waterfalls, mineral reefs, and stepped cliffs. GitHub Pages publishes compiled Vite output under `/WorldForge/`.
+- **Current** — v2.45.0 adds peoples that split off as their genes drift apart, on top of light and shadow, a full-screen atlas, close-up detail and diploid genetics. GitHub Pages publishes compiled Vite output under `/WorldForge/`.
 - **Play:** observe from the atlas, intervene in God Mode, or Descend as a mortal and walk the same world. Press **P** on the atlas to pause or resume time, and **?** for that hint. Mortal exploration keeps its own keys.
 - **Future visual direction** — Keep the pixel-art atlas and Descend view. Later, explore procedurally generated planets, additional realms, and interplanetary travel. Inhabiting an existing resident remains a future option.
 
@@ -205,6 +218,7 @@ The long-run simulation is intentionally more expensive than unit tests. The sim
 - `src/evolution/calendar.ts` and `dailyLife.ts`: canonical day/week/month/year stepping; daily plan execution, bounded weekly schedules and voluntary contextual conversations, monthly movement for non-planners, annual biology and economic production. Playback increments cross the same ordered boundaries.
 - `src/evolution/knowledge.ts` and `KnowledgeCodex.tsx`: seeded sites, inherited ruins, individual knowledge and lineage histories, perilous expeditions, artifacts, expedition logs, interpersonal teaching and written archives. `mind.ts` handles independent expedition choices and preparation.
 - `src/evolution/density.ts`: deterministic physical capacity for settlement neighborhoods and resident indexes; population scales with developed habitat instead of requiring every person to have a separate tile.
+- `src/evolution/genetics.ts`, `GenePoolView.tsx` and `GeneticProfile.tsx`: diploid genomes, inherited conditions, climate strain, gene pool history and the views that show them.
 - `src/evolution/divine.ts`: divine actions and their consequences.
 - `src/evolution/storage.ts`: versioned checksummed browser snapshots, recovery and older-world compatibility.
 - `src/evolution/topography.ts`: deterministic, validated heightfields stored in new worlds and regenerated lazily for older saves; the same data drives both map views and opt-in terrain physics.

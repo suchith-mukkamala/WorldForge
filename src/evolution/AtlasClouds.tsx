@@ -8,7 +8,9 @@ import {cloudPoses,CLOUD_SHAPES,weatherCloudBanks,type CloudPose,type CloudTone}
 import {isPrecipitation,paintLightning} from './weatherArt';
 
 type Props={world:Parameters<typeof weatherField>[0];width:number;unit:number;
-  view:ReturnType<typeof depthBlockView>;project:(cloud:CloudPose)=>Point;ground:(point:Point)=>Point};
+  view:ReturnType<typeof depthBlockView>;project:(cloud:CloudPose)=>Point;ground:(point:Point)=>Point;
+  /** 1 shows the weather fully, 0 hides it. Clouds thin out up close. */
+  fade?:number};
 type Drop={from:Point;to:Point;offset:number;period:number;snow:boolean};
 const stamps=new Map<string,BlockStamp>();
 
@@ -172,5 +174,7 @@ export function AtlasClouds({world,...props}:Props){
     };
   },[]);
   useEffect(()=>{refresh.current?.();},[weather,props.width,props.view.key,banks]);
-  return <canvas ref={ref} className="atlas-clouds" aria-hidden="true"/>;
+  const fade=props.fade??1;
+  return <canvas ref={ref} className="atlas-clouds" aria-hidden="true"
+    style={fade<1?{opacity:fade}:undefined}/>;
 }

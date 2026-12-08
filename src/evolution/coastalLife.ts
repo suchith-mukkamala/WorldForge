@@ -85,9 +85,35 @@ export function fishPose(fish:Fish,now:number):FishPose{
     lift:jump>0&&jump<1?4*jump*(1-jump):0};
 }
 
+// Up close a fish is drawn as a small blocky body with a forked tail.
+// Columns run head to tail; b is the body, d the darker back, t the tail.
+const FISH_SHAPE=['.dd.t','bbbb.','.bb.t'];
 export function paintFish(ctx:CanvasRenderingContext2D,fish:Fish,p:Point,
   side:number,lift:number,pixel:number):void{
   const snap=(n:number)=>Math.round(n/pixel)*pixel;
+  if(side>=6){
+    // Fish keep a fixed size on screen instead of growing with the zoom.
+    const cell=Math.max(pixel,snap(Math.min(side,14)/5));
+    const left=fish.seed&1;
+    const x=snap(p.x-cell*2.5),y=snap(p.y-cell*1.5-lift*cell*7);
+    const back=darken(fish.color);
+    ctx.save();
+    ctx.globalAlpha=lift>0?1:.8;
+    FISH_SHAPE.forEach((row,j)=>{
+      for(let i=0;i<row.length;i++){
+        const mark=row[left?i:row.length-1-i];
+        if(mark==='.')continue;
+        ctx.fillStyle=mark==='b'?fish.color:back;
+        ctx.fillRect(x+i*cell,y+j*cell,cell,cell);
+      }
+    });
+    if(lift>0){
+      ctx.fillStyle='#c4efee';
+      ctx.fillRect(x+cell,y+cell*3+snap(lift*cell*7),cell*3,pixel);
+    }
+    ctx.restore();
+    return;
+  }
   const size=Math.max(pixel,snap(side));
   const x=snap(p.x-size/2),y=snap(p.y-size/2);
   if(lift>0){
@@ -96,6 +122,11 @@ export function paintFish(ctx:CanvasRenderingContext2D,fish:Fish,p:Point,
   }
   ctx.fillStyle=fish.color;
   ctx.fillRect(x,y-snap(lift*size*2.6),size,size);
+}
+function darken(color:string){
+  const rgb=parseInt(color.slice(1),16);
+  const c=(v:number)=>Math.round(v*.72);
+  return '#'+(c(rgb>>16)<<16|c(rgb>>8&255)<<8|c(rgb&255)).toString(16).padStart(6,'0');
 }
 
 export function wavePose(wave:Wavelet,time:number):WavePose{

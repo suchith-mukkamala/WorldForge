@@ -1,7 +1,7 @@
 {
   "name": "worldforge",
   "private": true,
-  "version": "2.40.2",
+  "version": "2.45.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,8 @@
     "test:population-sweep": "vite-node src/evolution/populationSweep.ts",
     "test:expedition-benchmark": "vite-node src/evolution/expeditionBenchmark.ts",
     "test:daily-life-sweep": "vite-node src/evolution/dailyLifeSweep.ts",
-    "test:release-smoke": "vite-node src/evolution/releaseSmoke.ts"
+    "test:release-smoke": "vite-node src/evolution/releaseSmoke.ts",
+    "test:genetics-sweep": "vite-node src/evolution/geneticsSweep.ts"
   },
   "dependencies": {
     "react": "^19.1.0",

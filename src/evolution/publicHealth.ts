@@ -4,7 +4,11 @@
  */
 import type {Agent,Settlement,World} from './engine';
 import {knows} from './knowledge';
+import {geneticEffects} from './genetics';
 import {indexAgentsByTile,nearbyAgents} from './nearbyAgents';
+
+/** Inherited immunity: 1 is neutral, resistant people catch and suffer less. */
+const immunityRisk=(a:Agent)=>Math.max(.3,2-geneticEffects(a).immunity);
 
 export const DISEASES={
   marsh_fever:{name:'Marsh fever',duration:3,damage:9,spread:.36,immunity:7},
@@ -129,7 +133,7 @@ export function advancePublicHealth(world:World):string[]{
       const hygiene=protections[target.y*world.width+target.x];
       const resilience=clamp(target.genes.vigor,.5,1.5);
       if(fraction(seed,year,target.id,roll) <
-        strain.spread*hygiene*(1.35-resilience*.25))
+        strain.spread*hygiene*(1.35-resilience*.25)*immunityRisk(target))
         infections.set(target.id,a.disease!.kind);
     }
   }
@@ -180,7 +184,7 @@ export function advancePublicHealth(world:World):string[]{
     const tile=a.y*world.width+a.x;
     const medicine=knows(a,'medicine')?.35:knows(a,'herbalism')?.16:0;
     const vulnerability=clamp(1.25-(a.genes.vigor-1)*.6,.7,1.55);
-    const harm=strain.damage*vulnerability*(1-medicine)*protections[tile];
+    const harm=strain.damage*vulnerability*(1-medicine)*protections[tile]*immunityRisk(a);
     a.health-=harm;
     a.energy=Math.max(0,a.energy-harm*.38);
   }

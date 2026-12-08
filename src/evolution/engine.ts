@@ -1,6 +1,7 @@
 /** Evolution Lab 0.1 — deterministic agent ecosystem. One tick = one year.
  *  Individuals forage, migrate, age, pair, produce mixed-ancestry offspring
  *  and form settlements. Wars, disasters and neural learning remain future work. */
+import {checkSpeciation,isClades,type Clade} from './speciation';
 import {occupancyCounts,residentsNear,neighborhoodMask,markNeighborhood} from './spatialIndex';
 import {
   pureAncestry,traitProfile,
@@ -57,6 +58,9 @@ import {advanceWoodland,initialWoodland,paintWoodland,validWoodland} from './woo
 import {annualGrowthFactor,climateField} from './climate';
 import {advanceClimateEcology} from './climateEcology';
 import {advanceWildlife,seedWildlife,validWildlife,type Herd} from './wildlife';
+import {climateExposure,climateStrain,geneticEffects,
+  isGeneHistory,isGenome,materializeGenomes,recordGenePool,
+  type GenePoolSample,type Genome} from './genetics';
 import {validFruitHarvest,type FruitHarvest} from './fruitTrees';
 import {LANDFORM_NAMES,settlementGeography,
   type LandformProfile} from './regionalGeography';
@@ -89,6 +93,8 @@ export type WorldSettings={
   volcanicWorld?:boolean;
   /** Seasons, rainfall and herds shape habitats. Absent on older saves. */
   climateEcology?:boolean;
+  /** Two copies of every gene and inherited conditions. Absent on older saves. */
+  genetics?:boolean;
 };
 export type Genes={vigor:number;curiosity:number;fertility:number;social:number};
 export type Ancestry=Record<Species,number>;
@@ -101,6 +107,10 @@ export type DivineDescent={agentId:number;mode:'mortal'|'divine';createdYear:num
   realm?:RealmExploration};
 export type Agent={id:number;species:Species;ancestry:Ancestry;generation:number;
   x:number;y:number;age:number;energy:number;health:number;genes:Genes;
+  /** Present only in genetics worlds. `genes` is then the expressed result. */
+  genome?:Genome;
+  /** The people (clade) this person belongs to, if their line split off. */
+  clade?:number;
   appearance?:MortalAppearance;
   potentialRank?:TraitRank;
   innateTrait?:InnateTraitId;
@@ -119,7 +129,7 @@ export type LifeMoment={year:number;
     'death'|'founding'|'renamed'|'adoption'|'mentorship'|'career'|
     'independence'|'divine'|'discovery'|'awakening'|'milestone';text:string;relatedIds?:number[]};
 export type LineageRecord={id:number;species:Species;ancestry:Ancestry;
-  genes:Genes;born:number;died?:number;generation:number;name?:string;house?:string;
+  genes:Genes;genome?:Genome;clade?:number;born:number;died?:number;generation:number;name?:string;house?:string;
   appearance?:MortalAppearance;
   potentialRank?:TraitRank;
   innateTrait?:InnateTraitId;
@@ -161,6 +171,10 @@ export type World={version:2;settings:WorldSettings;width:number;height:number;
   woodland?:string;
   /** Grazers, browsers, waders, flocks and fish. Missing on older saves. */
   wildlife?:Herd[];
+  /** Gene pool by species every few years. Genetics worlds only. */
+  geneHistory?:GenePoolSample[];
+  /** Peoples that split off from the original species. Genetics worlds only. */
+  clades?:Clade[];
   fruitHarvest?:FruitHarvest;
   terrainCells?:TerrainCells;
   skylands?:Skyland[];
@@ -259,6 +273,7 @@ export function normalizeSettings(input:Partial<WorldSettings>={}):WorldSettings
     ...(typeof input.volcanicWorld==='boolean'?{volcanicWorld:input.volcanicWorld}:{}),
     ...(typeof input.floatingIslands==='boolean'?{floatingIslands:input.floatingIslands}:{}),
     ...(typeof input.climateEcology==='boolean'?{climateEcology:input.climateEcology}:{}),
+    ...(typeof input.genetics==='boolean'?{genetics:input.genetics}:{}),
     ...(input.layout&&WORLD_LAYOUTS.includes(input.layout)?{layout:input.layout}:{})};
 }
 export function population(world:Pick<World,'agents'>):Record<Species,number>{
@@ -371,6 +386,10 @@ export function createWorld(input:Partial<WorldSettings>={}):World{
     }
   }
   world.rngState=state.n;
+  if(settings.genetics){
+    materializeGenomes(world);
+    recordGenePool(world);
+  }
   prepareDevelopment(world);
   log(world,'world','A world awakens. Humans, elves, dwarves and demons explore their homelands.');
   world.history.push(sample(world,0,0));
@@ -458,6 +477,8 @@ export function stepWorld(previous:World):World{
     trails:previous.trails?.map(t=>({...t}))??[],
     deposits:previous.deposits?.map(d=>({...d})),
     wildlife:previous.wildlife?.map(herd=>({...herd})),
+    ...(previous.geneHistory?{geneHistory:[...previous.geneHistory]}:{}),
+    ...(previous.clades?{clades:previous.clades}:{}),
     shipments:previous.shipments?.map(t=>({...t,route:[...t.route]}))??[],
     nextShipmentId:previous.nextShipmentId??1,
     transport:previous.transport?cloneTransport(previous.transport):undefined,
@@ -511,6 +532,7 @@ export function stepWorld(previous:World):World{
     tile.food=round(clamp(tile.food+(climate?grown*season:grown),0,limit));
   }
   if(world.wildlife)advanceWildlife(world);
+  materializeGenomes(world);
   const partnerPositions=new Map(world.agents.map(a=>[a.id,a]));
   const lifeRecords=new Map(world.lineage.map(r=>[r.id,r]));
   const permanentHomes=new Map((world.households??[]).filter(h=>h.residence)
@@ -537,8 +559,10 @@ export function stepWorld(previous:World):World{
   const careOutcomes=new Map<number,CareOutcome>();
   let deaths=0;
   for(const a of shuffled){
+    const genetic=geneticEffects(a);
     const info={...traitProfile(a.ancestry),
-      lifespan:traitProfile(a.ancestry).lifespan*divineFactor(a,'lifespan',world.year)};
+      lifespan:traitProfile(a.ancestry).lifespan*divineFactor(a,'lifespan',world.year)*
+        genetic.lifespan};
     const startTile=offset(world.width,a.x,a.y);
     const tile=world.tiles[startTile];
     a.age++;
@@ -625,13 +649,16 @@ export function stepWorld(previous:World):World{
     if(targetMeal>0)rememberForage(a,world.year,gathered,targetMeal);
     const home=permanentHomes.get(a.development?.householdId??-1);
     const atHome=home&&distance(a,home)<=2;
+    // A body poorly suited to the local climate burns more food and wears down.
+    const strain=a.genome?climateStrain(genetic,climateExposure(current.biome,
+      climate?.temperature[offset(world.width,a.x,a.y)])):0;
     const dailyCost=info.metabolism*(stage==='infant'?.50:
       stage==='child'?.62:stage==='adolescent'?.82:1)*
-      (comfortable?.86:1.12)*(atHome?.94:1);
+      (comfortable?.86:1.12)*(atHome?.94:1)*genetic.metabolism*(1+strain*.55);
     const voyage=current.biome==='water'?sailors.get(a.id):undefined;
     const ration=voyage?Math.min(.8,voyage.provisions??0):0;
     if(voyage)voyage.provisions=round(Math.max(0,(voyage.provisions??0)-ration));
-    const nourishment=gathered*(comfortable?13.4:10.5)*(1+forageGift)*
+    const nourishment=gathered*(comfortable?13.4:10.5)*(1+forageGift)*genetic.forage*
       (1+Math.max(0,info.strength-1)*.18)*
       (1+(divineFactor(a,'luck',world.year)-1)*.18);
     a.energy=round(clamp(a.energy+nourishment+ration*15-dailyCost-
@@ -643,12 +670,14 @@ export function stepWorld(previous:World):World{
       const well=wellCoverage[offset(world.width,a.x,a.y)]===1;
       const remedies=(knows(a,'herbalism')?.25:0)+(knows(a,'medicine')?.55:0);
       a.health=Math.min(100,a.health+(1.45+(well?.27:0)+remedies)*
-        (1+recoveryGift)*a.genes.vigor*
+        (1+recoveryGift)*a.genes.vigor*genetic.recovery*
         Math.sqrt(info.strength)*divineFactor(a,'health',world.year));
     }
     if(stage==='infant'&&!care.providerId)a.health-=1.65;
     if(juvenile&&!care.shelter)a.health-=stage==='infant'?.45:.09;
     if(!comfortable)a.health-=.45*(1-suitability)*(care.protected?.45:1);
+    if(a.genome)a.health-=strain*1.3*(care.protected?.5:1)+
+      genetic.drain(a.age/info.lifespan);
     // Very low senescence until old age, then sharply increasing mortality.
     const ageRatio=a.age/info.lifespan;
     const senescence=ageRatio>.84?
@@ -829,6 +858,8 @@ export function stepWorld(previous:World):World{
   if(world.year%25===0)log(world,'milestone','Year '+world.year+': '+
     world.agents.length+' people, '+world.settlements.length+' settlements.');
   world.rngState=state.n;
+  recordGenePool(world);
+  checkSpeciation(world);
   world.history.push(sample(world,births,deaths,yearVitals));
   if(world.history.length>400)world.history=world.history.slice(-400);
   return world;
@@ -926,6 +957,7 @@ export function isWorld(value:unknown):value is World{
     settings.volcanicWorld!==undefined&&typeof settings.volcanicWorld!=='boolean'||
     settings.floatingIslands!==undefined&&typeof settings.floatingIslands!=='boolean'||
     settings.climateEcology!==undefined&&typeof settings.climateEcology!=='boolean'||
+    settings.genetics!==undefined&&typeof settings.genetics!=='boolean'||
     !Number.isFinite(settings.resourceLevel)||settings.resourceLevel<.5||
     settings.resourceLevel>1.8||!Number.isFinite(settings.wandering)||
     settings.wandering<.5||settings.wandering>1.8||
@@ -974,6 +1006,13 @@ export function isWorld(value:unknown):value is World{
     t.food>=0&&t.food<=20))return false;
   if(!validWoodland(w as World))return false;
   if(w.wildlife!==undefined&&!validWildlife(w.wildlife,w.tiles.length))return false;
+  if(w.geneHistory!==undefined&&(!w.settings?.genetics||!isGeneHistory(w.geneHistory)))
+    return false;
+  if(w.clades!==undefined&&(!w.settings?.genetics||!isClades(w.clades)))return false;
+  const cladeIds=new Map((w.clades??[]).map(c=>[c.id,c.species]));
+  const badClade=(x:{clade?:unknown;species:Species})=>x.clade!==undefined&&
+    cladeIds.get(x.clade as number)!==x.species;
+  if(w.agents.some(badClade)||w.lineage.some(badClade))return false;
   if(w.fruitHarvest!==undefined&&!validFruitHarvest(w.fruitHarvest,year,w.tiles.length))return false;
   if(!validTerrainCells(w as World))return false;
   const ids=new Set<number>(),positions=new Map<number,number>();
@@ -1027,6 +1066,7 @@ export function isWorld(value:unknown):value is World{
       !within(width,height,a.x,a.y)||!Number.isInteger(a.age)||a.age<0||
       !Number.isInteger(a.born)||!Number.isInteger(a.generation)||a.generation<0||
       !checkAncestry(a.ancestry)||!checkGenes(a.genes)||
+      (a.genome!==undefined&&!isGenome(a.genome))||
       (a.appearance!==undefined&&!checkAppearance(a.appearance))||
       (a.potentialRank!==undefined&&!isTraitRank(a.potentialRank))||
       (a.innateTrait!==undefined&&!isInnateTrait(a.innateTrait))||
@@ -1104,6 +1144,7 @@ export function isWorld(value:unknown):value is World{
   for(const r of w.lineage){
     if(!r||!Number.isSafeInteger(r.id)||r.id<=0||records.has(r.id)||
       !SPECIES.includes(r.species)||!checkGenes(r.genes)||
+      (r.genome!==undefined&&!isGenome(r.genome))||
       (r.appearance!==undefined&&!checkAppearance(r.appearance))||
       (r.potentialRank!==undefined&&!isTraitRank(r.potentialRank))||
       (r.innateTrait!==undefined&&!isInnateTrait(r.innateTrait))||

@@ -8,6 +8,7 @@ import {
 import {personName,isPersonFavorite,cleanIdentityName} from './identity';
 import {PixelPortrait} from './PixelPortrait';
 import {RankProfile} from './RankProfile';
+import {GeneticProfile} from './GeneticProfile';
 import {kinshipOf} from './kinship';
 
 type Props={world:World;focusId:number|null;onChoose:(id:number)=>void;
@@ -159,6 +160,7 @@ export function WorldFamily({world,focusId,onChoose,onShowOnMap,
               <div><small>SOCIAL GENE</small><strong>{current.genes.social.toFixed(2)}×</strong></div>
             </div>
             <RankProfile seed={world.settings.seed} person={person??current}/>
+            <GeneticProfile person={person??current} world={world}/>
             <div className="evo-ancestry-heading"><strong>ANCESTRY</strong>
               <span>{hybridFraction(current.ancestry)>.01?'✧ MIXED HERITAGE':'PURE-LINE FOUNDER'}</span></div>
             <div className="evo-ancestry-bar" role="img"

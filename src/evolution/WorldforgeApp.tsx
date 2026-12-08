@@ -1,3 +1,5 @@
+import {awakenGenetics} from './genetics';
+import {TIMES_OF_DAY,TIME_OF_DAY_LABEL,type TimeOfDay} from './sceneLighting';
 import {ATLAS_PERSON_SIZE} from './personSpriteScale';
 import {calderaRiver} from './caldera';
 import {enableVolcanicWorld,ventHasGround,volcanicIslandName,volcanoName} from './volcanicGeography';
@@ -59,6 +61,8 @@ import {freshWorldSeed} from './worldSeeds';
 import {DEFAULT_WORLD_LAYOUT,geographyForSeed,isMultiIslandLayout,
   WORLD_LAYOUT_NAMES} from './worldGeography';
 import {EvolutionHistory} from './EvolutionHistory';
+import {GenePoolView} from './GenePoolView';
+import {GeneticProfile} from './GeneticProfile';
 import {WorldFamily} from './WorldFamily';
 import {PeopleDirectory} from './PeopleDirectory';
 import {DivineCodex} from './DivineCodex';
@@ -102,11 +106,11 @@ function initialWorld():World{
   return createWorld({...DEFAULT_SETTINGS,layout:DEFAULT_WORLD_LAYOUT,
     livingBiomes:true,regionalGeography:true,regionalBiomes:true,riverlands:true,
     landforms:DEFAULT_LANDFORMS,terrainCells:true,floatingIslands:true,worldTree:true,
-    climateEcology:true,volcanicWorld:true,
+    climateEcology:true,volcanicWorld:true,genetics:true,
     seed:typeof window==='undefined'?DEFAULT_SETTINGS.seed:freshWorldSeed(DEFAULT_SETTINGS.seed),
   });
 }
-type Tab='world'|'creator'|'history'|'family'|'people'|'knowledge'|'codex'|'powers'|
+type Tab='world'|'creator'|'history'|'genes'|'family'|'people'|'knowledge'|'codex'|'powers'|
   'settlements'|'culture'|'descent'|'underworld'|'stacked';
 type AtlasPoint=Point&{elevation?:number;closeup?:boolean};
 const format=(n:number)=>n.toLocaleString('en-US');
@@ -170,6 +174,8 @@ export function WorldforgeApp(){
   // Server-rendered previews have no browser database to restore.
   const [storageReady,setStorageReady]=useState(typeof window==='undefined');
   const [tab,setTab]=useState<Tab>('world');
+  // The details panel floats over the full-screen map and can be tucked away.
+  const [panelHidden,setPanelHidden]=useState(false);
   const below=tab==='underworld',stacked=tab==='stacked',inAtlas=tab==='world'||below||stacked;
   const [playing,reactSetPlaying]=useState(false);
   const [mortalRunning,setMortalRunning]=useState(true);
@@ -220,6 +226,16 @@ export function WorldforgeApp(){
   const [skySelection,setSkySelection]=useState<Skyland|null>(null);
   const [showSkylands,setShowSkylands]=useState(false);
   const [showClouds,setShowClouds]=useState(true);
+  const [timeOfDay,setTimeOfDay]=useState<TimeOfDay>(()=>{
+    try{
+      const saved=localStorage.getItem('worldforge-time-of-day');
+      return TIMES_OF_DAY.includes(saved as TimeOfDay)?saved as TimeOfDay:'noon';
+    }catch{return 'noon';}
+  });
+  const chooseTimeOfDay=(value:TimeOfDay)=>{
+    setTimeOfDay(value);
+    try{localStorage.setItem('worldforge-time-of-day',value);}catch{/* private mode */}
+  };
   const visibleSkylands=overlay==='terrain'&&showSkylands&&brush.kind==='inspect';
   const [selectedAgentId,setSelectedAgentId]=useState<number|null>(null);
   const [followId,setFollowId]=useState<number|null>(null);
@@ -768,6 +784,35 @@ export function WorldforgeApp(){
     setNotice('Your mortal has passed away. You have returned to God Mode.');
   },[storageReady,isMortal,mortal,setWorld]);
   const displayed=agent?{x:agent.x,y:agent.y}:selected;
+  // The full-screen map fills whatever height the navigation and control bars
+  // leave. Those bars wrap on narrow screens, so their real heights are measured.
+  const mapPage=tab==='world'||tab==='underworld'||tab==='stacked';
+  useLayoutEffect(()=>{
+    if(!mapPage||typeof ResizeObserver==='undefined')return;
+    const root=document.documentElement;
+    const parts=[['--wf-nav','.evo-lab-nav'],['--wf-hud','.atlas-hud'],
+      ['--wf-head','.world-atlas .evo-map-heading']] as const;
+    // Each layer mounts its own heading, sometimes a frame after this runs,
+    // so the bars are looked up afresh whenever anything in the atlas resizes.
+    const observer=new ResizeObserver(()=>measure());
+    const watched=new Set<Element>();
+    const measure=()=>{
+      for(const [name,selector] of parts){
+        const element=document.querySelector(selector);
+        if(!element)continue;
+        if(!watched.has(element)){watched.add(element);observer.observe(element);}
+        const height=Math.round(element.getBoundingClientRect().height);
+        if(height>0)root.style.setProperty(name,height+'px');
+      }
+    };
+    const atlas=document.querySelector('.world-atlas');
+    if(atlas)observer.observe(atlas);
+    measure();
+    const frame=requestAnimationFrame(measure);
+    return ()=>{observer.disconnect();cancelAnimationFrame(frame);};
+  },[mapPage,tab,world.descent?.mode]);
+  // Choosing a new person or place brings the tucked-away details panel back.
+  useEffect(()=>{if(selectedAgentId!==null||selected)setPanelHidden(false);},[selectedAgentId,selected]);
   const tree=world.worldTree;
   const treeSelected=tree&&displayed?.x===tree.x&&displayed.y===tree.y;
   const treeShore=tree?.trail.at(-1);
@@ -1145,7 +1190,7 @@ export function WorldforgeApp(){
               ['people','◉ PEOPLE'],['family','♡ FAMILIES'],
               ['knowledge','✧ EXPEDITIONS & KNOWLEDGE'],
               ['culture','⚖ BELIEFS & GOVERNMENT'],
-              ['codex','✦ DIVINE CODEX'],['history','≋ HISTORY']] as const)
+              ['codex','✦ DIVINE CODEX'],['genes','⚘ GENE POOL'],['history','≋ HISTORY']] as const)
               .map(([page,title])=><button key={page}
                 className={tab===page?'active':''}
                 aria-current={tab===page?'page':undefined}
@@ -1165,6 +1210,7 @@ export function WorldforgeApp(){
     tab==='creator'?<WorldCreator key={world.settings.seed+'-'+world.year}
       current={world.settings} onCreate={startWorld} onReturn={()=>navigate('world')}/>:
     tab==='history'?<EvolutionHistory world={world}/>:
+    tab==='genes'?<GenePoolView world={world} onAwaken={()=>setWorld(w=>awakenGenetics(w))}/>:
     tab==='settlements'?<Suspense fallback={<main className="evo-history-page" role="status">
       Opening the settlement atlas…</main>}><SettlementView world={world}
       selectedId={selectedSettlementId} onFindOnMap={findSettlement}
@@ -1196,13 +1242,42 @@ export function WorldforgeApp(){
       selectedTile={selected} onApply={applyDivine} onOpenPerson={openPerson}
       onFindOnMap={findOnMap}/>
       {notice&&<p className="evo-notice" role="status">{notice}</p>}</>:
-    <main className="evo-playground world-atlas">
-      <header className="evo-playground-heading">
-        <div>
-          <h1>World atlas</h1>
-          <p>Watch civilizations grow, or descend to explore them on foot.</p>
+    <main className={'evo-playground world-atlas is-game-view'+(panelHidden?' is-panel-hidden':'')}>
+      <header className="atlas-hud" aria-label="World controls">
+        <WorldLayerSwitch view={stacked?'stacked':below?'underworld':'surface'} onChange={next=>{
+          if(next==='stacked'){if(!stacked){rememberSurfaceCamera();setTab(next);}return;}
+          if(next==='underworld'){if(!below)openUnderworld(selectedVent?.rim??(displayed?drainageIndex:undefined));return;}
+          setTab('world');
+        }}/>
+        <div className="atlas-hud-stats" aria-label="Live world statistics">
+          <span><small>Year</small><b>{world.year}</b>
+            <em>{MONTH_NAMES[calendarDate(world).month]} {calendarDate(world).day}</em></span>
+          <span><small>People</small><b>{format(world.agents.length)}</b>
+            <em>+{latest?.births??0} · −{latest?.deaths??0}</em></span>
+          <span><small>Towns</small><b>{world.settlements.length}</b></span>
+          <details className="atlas-hud-more">
+            <summary aria-label="More statistics">More</summary>
+            <div className="atlas-hud-popover">
+              <div className="evo-extra-stat-grid">
+                <div className="evo-stat"><small>LIVING HYBRIDS</small>
+                  <strong>{hybrids}</strong><span>Mixed-species ancestry</span></div>
+                <div className="evo-stat"><small>PARTNERSHIPS</small>
+                  <strong>{partnerships}</strong><span>Active mutual bonds</span></div>
+                <div className="evo-stat"><small>ON EXPEDITION</small>
+                  <strong>{explorers}</strong><span>Exploring beyond home biomes</span></div>
+                <div className="evo-stat"><small>KNOWN DISCOVERIES</small>
+                  <strong>{world.knowledge?.firsts.length??0}</strong>
+                  <span><button onClick={()=>navigate('knowledge')}>Explore the knowledge codex ↗</button></span>
+                </div>
+              </div>
+              <p className="atlas-hud-seed">Seed {world.settings.seed}</p>
+            </div>
+          </details>
         </div>
         <div className="evo-sim-controls">
+          <button type="button" className="atlas-panel-toggle" aria-pressed={!panelHidden}
+            title={panelHidden?'Show the details panel':'Hide the details panel'}
+            onClick={()=>setPanelHidden(v=>!v)}>{panelHidden?'◧ Details':'◨ Details'}</button>
           <button className="evo-new-world-button" onClick={()=>navigate('creator')}>
             ✧ NEW WORLD</button>
           <button type="button" className={playing?'playing evo-play-main':'evo-play-main'}
@@ -1236,11 +1311,6 @@ export function WorldforgeApp(){
         </div>
       </header>
       {advancing&&<p className="evo-notice" role="status">Advancing time…</p>}
-      <WorldLayerSwitch view={stacked?'stacked':below?'underworld':'surface'} onChange={next=>{
-        if(next==='stacked'){if(!stacked){rememberSurfaceCamera();setTab(next);}return;}
-        if(next==='underworld'){if(!below)openUnderworld(selectedVent?.rim??(displayed?drainageIndex:undefined));return;}
-        setTab('world');
-      }}/>
       {below||stacked?<>
         {notice&&<p className="evo-notice" role="status">{notice}</p>}
         {realmMap?<Suspense fallback={<p role="status">Opening the world layers…</p>}>
@@ -1255,33 +1325,6 @@ export function WorldforgeApp(){
           <button type="button" className="atlas-terrain-cell-zoom" onClick={addVolcanoes}>Add volcanoes</button>
         </section>}
       </>:<>
-      <section className="evo-stats" aria-label="Live world statistics">
-        <div className="evo-stat big"><small>WORLD DATE</small>
-          <strong>Year {world.year}</strong>
-          <span>{MONTH_NAMES[calendarDate(world).month]} {calendarDate(world).day}
-            {' · '}Seed {world.settings.seed}</span></div>
-        <div className="evo-stat"><small>LIVING PEOPLE</small>
-          <strong>{format(world.agents.length)}</strong>
-          <span>{latest?.births??0} births · {latest?.deaths??0} deaths this year</span>
-        </div>
-        <div className="evo-stat"><small>SETTLEMENTS</small>
-          <strong>{world.settlements.length}</strong></div>
-        <details className="evo-extra-stats">
-<summary>More statistics</summary>
-          <div className="evo-extra-stat-grid">
-        <div className="evo-stat"><small>LIVING HYBRIDS</small>
-          <strong>{hybrids}</strong><span>Mixed-species ancestry</span></div>
-        <div className="evo-stat"><small>PARTNERSHIPS</small>
-          <strong>{partnerships}</strong><span>Active mutual bonds</span></div>
-        <div className="evo-stat"><small>ON EXPEDITION</small>
-          <strong>{explorers}</strong><span>Exploring beyond home biomes</span></div>
-        <div className="evo-stat"><small>KNOWN DISCOVERIES</small>
-          <strong>{world.knowledge?.firsts.length??0}</strong>
-          <span><button onClick={()=>navigate('knowledge')}>Explore the knowledge codex ↗</button></span>
-        </div>
-          </div>
-        </details>
-      </section>
       <div className="evo-playground-layout">
         <section className="evo-map-card" aria-label="World map" data-map-detail={detail}>
           <div className="evo-card-heading evo-map-heading">
@@ -1365,6 +1408,11 @@ export function WorldforgeApp(){
 
               {overlay==='terrain'&&<button type="button" className={showClouds?'is-on':''}
                 aria-pressed={showClouds} onClick={()=>setShowClouds(value=>!value)}>Weather</button>}
+              {overlay==='terrain'&&mapView==='depth'&&<span className="atlas-light-choice" role="group"
+                aria-label="Time of day">
+                {TIMES_OF_DAY.map(t=><button type="button" key={t} className={timeOfDay===t?'is-on':''}
+                  aria-pressed={timeOfDay===t} onClick={()=>chooseTimeOfDay(t)}>{TIME_OF_DAY_LABEL[t]}</button>)}
+              </span>}
               {mapView==='depth'&&<button className={advancedView?'is-on':''}
                 aria-expanded={advancedView} aria-controls="evo-camera-panel"
                 onClick={()=>setAdvancedView(v=>!v)}>◌ CAMERA</button>}
@@ -1507,7 +1555,7 @@ export function WorldforgeApp(){
             onLocate={index=>locateAtlasPoint({x:index%world.width,y:Math.floor(index/world.width)},ATLAS_TOWN_ZOOM)}
             onStart={mouth=>{navigate('descent');setDescentRiver(mouth);}}/>}
           <div className="evo-map-scroll atlas-viewport surface-atlas-viewport" ref={mapScrollRef}>
-            <div className="atlas-sheet" ref={mapSheetRef}
+            <div className="atlas-sheet" ref={mapSheetRef} data-time={mapView==='depth'&&overlay==='terrain'?timeOfDay:undefined}
               style={{width:'min('+zoom*100+'%, calc(var(--atlas-height) * '+zoom*mapAspect+'))'}}>
               {mapView==='overhead'?<WorldCanvas world={world} brush={brush}
                 overlay={overlay} zoom={zoom} speed={speed} fillWidth river={showRivers?chartedRiver:undefined}
@@ -1520,7 +1568,7 @@ export function WorldforgeApp(){
                   showSkylands={visibleSkylands} showClouds={showClouds} onSkyland={id=>findSkyland(id,false)}
                   onEdit={brushAt} relief={RELIEF_LEVELS[reliefLevel]}
                   camera={{yaw:orbitYaw,pitch:activeCameraPitch}} orbiting={orbiting}
-                  followId={followId} personId={selectedAgentId}
+                  followId={followId} personId={selectedAgentId} timeOfDay={timeOfDay}
                   onFollowPosition={centerCamera}/>}
               {!closeup&&world.settlements.length>0&&
                 <AtlasSettlementMarkers towns={world.settlements}
@@ -1718,6 +1766,7 @@ export function WorldforgeApp(){
                 <details className="evo-person-details">
                   <summary>✧ TRAITS, FAMILY & KNOWLEDGE</summary>
                   <RankProfile seed={world.settings.seed} person={agent} compact/>
+                  <GeneticProfile person={agent} world={world}/>
                 <div className="evo-individual-facts">
                   <span>Maturity <b>{Math.round(traitProfile(agent.ancestry).maturity)} years</b></span>
                   <span>Typical lifespan <b>{Math.round(traitProfile(agent.ancestry).lifespan)} years</b></span>

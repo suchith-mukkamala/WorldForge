@@ -2,6 +2,7 @@ import {AtlasDetailCanvas,type AtlasDetailPatch} from './AtlasDetailCanvas';
 import type {AtlasDetailSource} from './atlasDetailTypes';
 import {atlasViewportBounds,cropBounds,cropTileAt} from './atlasRaster';
 import {AtlasClouds} from './AtlasClouds';
+import {paintCastShadows,paintLightingTint,paintNightGlows,SCENE_LIGHT,type SceneLight,type TimeOfDay} from './sceneLighting';
 import type {CloudPose} from './surfaceClouds';
 import {paintRaisedVolcanism} from './volcanicArt';
 import {worldTreeClearings} from './worldTree';
@@ -56,7 +57,7 @@ import {createDepthProjector,DEFAULT_DEPTH_CAMERA,DEPTH_RISE,DEPTH_TILE_WIDTH,in
 import {atlasLevel} from './atlasMap';
 import {atlasBuildingBounds,opaqueArtAt,overlappingArt,paintAtlasBuilding,
   type ArtBounds,type PlacedArt} from './atlasBuildingArt';
-import {blockFruitTree,blockLandmark,blockProp,blockSailboat,blockSettlement,terrainBlockProp,type BlockModel} from './blockModels';
+import {blockFruitTree,blockLandmark,blockProp,blockSailboat,blockSettlement,refineFoliage,refineMasonry,terrainBlockProp,type BlockModel} from './blockModels';
 import {blockBuildingArt,blockSceneryArt,depthBlockView,placeBlockArt,type BlockStamp} from './blockScenery';
 import {activeVessels} from './vessels';
 import {seaPoint} from './shipSave';
@@ -135,7 +136,7 @@ function renderTerrain(w:World,overlay:MapOverlay,
   ctx:CanvasRenderingContext2D,hit:DepthPicking,
   projector:Projector,blockView:SceneryView,
   sceneryDensity:number,showBuildings:boolean,street:boolean,plots:BuildingPlots|undefined,
-  exact:DepthRasterResult|undefined,preview:boolean,draftTree:boolean,cutaway:boolean){
+  exact:DepthRasterResult|undefined,preview:boolean,draftTree:boolean,cutaway:boolean,fine=false){
   const W=w.width,H=w.height,heights=topographyForWorld(w).heights,seed=w.settings.seed;
   const drainage=overlay==='watersheds'?hydrologyForWorld(w):null;
   const tiled=overlay==='terrain'||overlay==='trade';
@@ -233,8 +234,10 @@ function renderTerrain(w:World,overlay:MapOverlay,
         const natural=upland&&height>=175?'snowstone':terrainBlockProp(detail.motif);
         const prop=plots?.fringe.has(index)&&isTreeKind(natural)?'scrub':natural;
         const tree=!!fruit||isTreeKind(prop);
-        const model=fruit?blockFruitTree(fruit.kind,fruit.variant,fruitStage(w,fruit,cycle),season):
+        const coarse=fruit?blockFruitTree(fruit.kind,fruit.variant,fruitStage(w,fruit,cycle),season):
           prop&&(tree||showBuildings)?blockProp(prop,detail.variant,season):undefined;
+        // Up close, trees swap to half-size cubes with rounder, finer crowns.
+        const model=fine&&tree&&coarse?refineFoliage(coarse):coarse;
         if(model){
           const near=!!treeBounds&&p.x>=treeBounds.left-18&&p.x<=treeBounds.right+18&&
             p.y>=treeBounds.top&&p.y<=treeBounds.bottom+25;
@@ -282,7 +285,7 @@ type DepthActor={order:number;sprite:PlacedArt;building?:Building;canopy?:boolea
  * projected actors only when the world or camera changes. */
 function prepareDepthStructures(w:World,
   projector:Projector,blockView:SceneryView,cache:Map<string,BlockStamp>,detail:DepthArtDetail,
-  ground:SurfaceGrid|undefined,plots:BuildingPlots|undefined,focusedIndex:number){
+  ground:SurfaceGrid|undefined,plots:BuildingPlots|undefined,focusedIndex:number,fine=false){
   const heights=topographyForWorld(w).heights,actors:DepthActor[]=[];
   const projected:{building:Building;town:Settlement;x:number;y:number}[]=[];
   for(const s of w.settlements){
@@ -310,7 +313,7 @@ function prepareDepthStructures(w:World,
       1.2*unit*blockView.rise*DEPTH_RISE/projector.riseScale,look.site);
     const {at,model,scale,height}=placed??{at:b,model:look.model,scale:1,height:heights[index]};
     const p=projector.projectSmooth(at.x,at.y,height),order=projector.depth(at.x,at.y,height);
-    const art=blockBuildingArt(cache,model,blockView,1.2,!!w.worldTree);
+    const art=blockBuildingArt(cache,fine?refineMasonry(model):model,blockView,1.2,!!w.worldTree);
     if(!art)return [];
     const sprite=placeBlockArt(art,p,unit*scale);
     return [{...entry,sprite,order,bounds:atlasBuildingBounds(sprite)}];
@@ -328,8 +331,9 @@ function paintInhabitants(ctx:CanvasRenderingContext2D,w:World,
   visibleAgents:readonly Agent[],
   blockView:SceneryView|undefined,grid:SurfaceGrid|undefined,
   facing:Map<number,Facing>,stride:Map<number,0|1|2|3>,window:ArtBounds|undefined,
-  localOnly:boolean):void{
+  localOnly:boolean,light:SceneLight=SCENE_LIGHT.noon):void{
   const heights=topographyForWorld(w).heights;
+  paintCastShadows(ctx,structures.filter(a=>!faded.has(a)&&!a.treeClipped).map(a=>a.sprite),light);
   const people:{order:number;paint:()=>void}[]=[];
   for(const a of visibleAgents){
     const pos=positions.get(a.id)??{x:a.x,y:a.y};
@@ -343,9 +347,12 @@ function paintInhabitants(ctx:CanvasRenderingContext2D,w:World,
       p.y+10>=window.top&&p.y-10<=window.bottom;
     if(localOnly&&!inWindow)continue;
     const order=projector.depth(pos.x,pos.y,ground)+.1;
-    const paint=()=>paintDepthPerson(ctx,a,p,walking.has(a.id),
-      zoom>=2||!!selected&&selected.x===a.x&&selected.y===a.y,
-      inWindow?blockView:undefined,facing.get(a.id)??'south',stride.get(a.id)??0);
+    const paint=()=>{
+      if(inWindow&&blockView)paintCastShadows(ctx,[],light,[p]);
+      paintDepthPerson(ctx,a,p,walking.has(a.id),
+        zoom>=2||!!selected&&selected.x===a.x&&selected.y===a.y,
+        inWindow?blockView:undefined,facing.get(a.id)??'south',stride.get(a.id)??0);
+    };
     if(tree&&treeCovers(tree,p.x,p.y-4,order+2))paint();
     else people.push({order,paint});
   }
@@ -370,16 +377,24 @@ function paintInhabitants(ctx:CanvasRenderingContext2D,w:World,
       ctx.moveTo(corners[0].x,corners[0].y);
       for(let i=1;i<corners.length;i++)ctx.lineTo(corners[i].x,corners[i].y);
       ctx.closePath();
-      ctx.lineWidth=3.25;ctx.strokeStyle='#24180acc';ctx.stroke();
-      ctx.lineWidth=1.5;ctx.strokeStyle='#fff0ac';ctx.stroke();
-      ctx.fillStyle='#fff2af';ctx.fillRect(p.x-1,p.y-16,3,5);
+      // The outline and pin keep about the same size on screen at any zoom.
+      const k=Math.min(1,3/Math.max(1,zoom));
+      ctx.lineWidth=3.25*k;ctx.strokeStyle='#24180acc';ctx.stroke();
+      ctx.lineWidth=1.5*k;ctx.strokeStyle='#fff0ac';ctx.stroke();
+      const lift=Math.max(5,16*k),size=Math.max(.6,3*k);
+      ctx.fillStyle='#24180acc';
+      ctx.beginPath();ctx.moveTo(p.x-size*.9,p.y-lift-size*1.3);ctx.lineTo(p.x+size*.9,p.y-lift-size*1.3);
+      ctx.lineTo(p.x,p.y-lift);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#fff2af';
+      ctx.beginPath();ctx.moveTo(p.x-size*.6,p.y-lift-size*1.1);ctx.lineTo(p.x+size*.6,p.y-lift-size*1.1);
+      ctx.lineTo(p.x,p.y-lift-size*.25);ctx.closePath();ctx.fill();
     }
   }
 }
 
 export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
   zoom=1,speed=4,relief=2.5,camera=DEFAULT_DEPTH_CAMERA,orbiting=false,
-  followId=null,personId=null,fillWidth=false,onFollowPosition,showSkylands=false,onSkyland,cutaway=false,showClouds=false}:{
+  followId=null,personId=null,fillWidth=false,onFollowPosition,showSkylands=false,onSkyland,cutaway=false,showClouds=false,timeOfDay='noon'}:{
   world:World;brush:Brush;overlay:MapOverlay;river?:RiverCourse;
   selected:{x:number;y:number}|null;onSelect:(x:number,y:number)=>void;
   onEdit:(x:number,y:number)=>void;zoom?:number;speed?:number;
@@ -387,6 +402,8 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
   followId?:number|null;personId?:number|null;fillWidth?:boolean;
   onFollowPosition?:(x:number,y:number)=>void;
   showSkylands?:boolean;showClouds?:boolean;onSkyland?:(id:number)=>void;cutaway?:boolean;
+  /** How the scene is lit. Purely visual. */
+  timeOfDay?:TimeOfDay;
 }){
   const canvasRef=useRef<HTMLCanvasElement>(null);
   const detailPatch=useRef<AtlasDetailPatch>(undefined);
@@ -417,7 +434,7 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
   const structureCacheRef=useRef<{signature:string;
     topography:World['topography'];seed:number;relief:number;
     ground:SurfaceGrid|undefined;season:string;roadKey:number;focusedIndex:number;
-    yaw:number;pitch:number;frameTop:number;detail:DepthArtDetail;
+    yaw:number;pitch:number;frameTop:number;detail:DepthArtDetail;fine:boolean;
     structures:ReturnType<typeof prepareDepthStructures>}|null>(null);
   const stampRef=useRef<{tiles:World['tiles'];topography:World['topography'];
     woodland:World['woodland'];skylands:World['skylands'];worldTree:World['worldTree'];rootClearings:string;
@@ -427,7 +444,7 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
     detail:DepthArtDetail;sceneryDensity:number;showBuildings:boolean;season:string;feederKey:string;
     ripe:boolean;fruitHarvest:World['fruitHarvest'];
     siteKey:string;occupiedKey:string;street:boolean;regional:boolean;raster:number;draftTree:boolean;
-    cutaway:boolean;orbiting:boolean}|null>(null);
+    cutaway:boolean;orbiting:boolean;close:boolean}|null>(null);
   const priorRef=useRef<{seed:number;year:number;day:number;
     positions:Map<number,Point>}|null>(null);
   const motionsRef=useRef<Map<number,Motion>>(new Map());
@@ -461,6 +478,10 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
   const large=world.tiles.length>=16_000;
   const useRasterWorker=large||cutaway||!!world.worldTree;
   const close=fillWidth&&zoom>=7&&overlay==='terrain'&&!orbiting;
+  // Weather sits high above the ground. Up close the camera is below it, so
+  // clouds thin out from street zoom and are gone at the close-up raster.
+  const light=SCENE_LIGHT[timeOfDay];
+  const cloudFade=Math.max(0,Math.min(1,(6.5-zoom)/2.5));
   const previewScale=Math.min(1,Math.sqrt(540_000/(size.width*size.height)));
   const displayScale=orbiting?previewScale:density;
   useEffect(()=>{
@@ -599,19 +620,19 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
       stamp.siteKey!==siteKey||stamp.occupiedKey!==occupiedKey||
       stamp.street!==showResidents||stamp.regional!==regional||
       stamp.sceneryDensity!==sceneryDensity||stamp.raster!==raster||stamp.draftTree!==draftTree||stamp.cutaway!==cutaway||
-      stamp.orbiting!==orbiting||
+      stamp.orbiting!==orbiting||stamp.close!==close||
       stamp.yaw!==camera.yaw||
       stamp.pitch!==camera.pitch||
       overlay==='deposits'&&stamp.deposits!==world.deposits){
       backdrop.setTransform(sceneScale,0,0,sceneScale,0,0);
       sceneryActors.current=renderTerrain(world,overlay,backdrop,picking,projector,blockView,
-        sceneScale,showBuildings,showResidents,plots,exact,preview,draftTree,cutaway);
+        sceneScale,showBuildings,showResidents,plots,exact,preview,draftTree,cutaway,close);
     }
     stampRef.current={tiles:world.tiles,topography:world.topography,woodland,skylands:world.skylands,worldTree:world.worldTree,rootClearings:rootKey,
       terrainCells,outflow,feederPlan:feeder?.plan,
       overlay,deposits:world.deposits,seed:world.settings.seed,relief,
       yaw:camera.yaw,pitch:camera.pitch,roadKey,detail:zoomDetailTier,season,feederKey,ripe,fruitHarvest:world.fruitHarvest,
-      sceneryDensity,showBuildings,siteKey,occupiedKey,street:showResidents,regional,raster,draftTree,cutaway,orbiting};
+      sceneryDensity,showBuildings,siteKey,occupiedKey,street:showResidents,regional,raster,draftTree,cutaway,orbiting,close};
     // Only painted residents need animation coordinates. Tracking every agent
     // previously allocated thousands of points on every simulation commit,
     // even though the depth view paints at most 350 residents.
@@ -661,13 +682,13 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
       structureCache.seed===world.settings.seed&&
       structureCache.relief===relief&&structureCache.yaw===camera.yaw&&
       structureCache.pitch===camera.pitch&&structureCache.frameTop===projector.skyBand&&
-      structureCache.detail===zoomDetailTier?structureCache.structures:
+      structureCache.detail===zoomDetailTier&&structureCache.fine===close?structureCache.structures:
       prepareDepthStructures(world,projector,blockView,buildingSpritesRef.current,
-        zoomDetailTier,ground,plots,focusedIndex);
+        zoomDetailTier,ground,plots,focusedIndex,close);
     if(structures)structureCacheRef.current={signature:structureKey,
       topography:world.topography,seed:world.settings.seed,
       relief,yaw:camera.yaw,pitch:camera.pitch,frameTop:projector.skyBand,detail:zoomDetailTier,
-      ground,season,roadKey,focusedIndex,structures};
+      ground,season,roadKey,focusedIndex,structures,fine:close};
     const tree=sceneryActors.current.find(actor=>actor.landmark);
     const ships=vessels.flatMap(vessel=>{
       const {x,y}=seaPoint(world.width,vessel.at),h=surfaceHeightAt(ground??surfaceGrid(world),x,y);
@@ -774,7 +795,13 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
         }
       }
       if(overlay==='terrain'){
-        if(!cutaway)painter.drawImage(atmosphere,0,0,size.width,size.height);
+        if(!cutaway){
+          // The seasonal wash reads as distance haze. Up close it only greys
+          // out the ground texture, so it is kept faint there.
+          painter.globalAlpha=close?.35:1;
+          painter.drawImage(atmosphere,0,0,size.width,size.height);
+          painter.globalAlpha=1;
+        }
         paintRaisedVolcanism(painter,world,projector,picking,pickScale,ground);
       }
       if(overlay==='trade'){
@@ -802,8 +829,12 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
         projector,foreground,localOnly&&window&&treeBounds&&!overlapsWindow(treeBounds,window)?undefined:tree,
         faded,!!selectedPlot?.outline.length,visibleAgents,
         showResidents&&!orbiting?blockView:undefined,ground,
-        facingRef.current,strides,window,localOnly);
+        facingRef.current,strides,window,localOnly,overlay==='terrain'?light:SCENE_LIGHT.noon);
       if(skyArt)paintSkylandArt(painter,skyArt);
+      if(overlay==='terrain'&&!cutaway){
+        paintLightingTint(painter,light);
+        paintNightGlows(painter,foreground.filter(a=>a.building).map(a=>a.sprite),light);
+      }
       if(clipped)painter.restore();
     };
     const requestDraw=()=>{if(!frameHandle)frameHandle=requestAnimationFrame(draw);};
@@ -865,7 +896,7 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
   },[world,overlay,selected,zoomDetailTier,density,sceneryDensity,speed,relief,
     terrainCells,season,ripe,river,camera.yaw,camera.pitch,followId,personId,
     showBuildings,showResidents,onFollowPosition,orbiting,large,displayScale,rasterVersion,rasterFailed,
-    showSkylands,cutaway,close]);
+    showSkylands,cutaway,close,timeOfDay]);
   const apply=(x:number,y:number)=>{
     if(brush.kind==='inspect')onSelect(x,y);else onEdit(x,y);
   };
@@ -939,8 +970,8 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
         const x=Math.floor(point.x/size.width*hit.width),y=Math.floor(point.y/size.height*hit.height);
         if(hit.ids[y*hit.width+x]===index+1)return point;
       }}/>}
-    {fillWidth&&overlay==='terrain'&&showClouds&&!orbiting&&<AtlasClouds world={world}
-      width={size.width} unit={DEPTH_TILE_WIDTH/(2*VISUAL_TERRAIN_SIDE)}
+    {fillWidth&&overlay==='terrain'&&showClouds&&!orbiting&&cloudFade>0&&<AtlasClouds world={world}
+      width={size.width} unit={DEPTH_TILE_WIDTH/(2*VISUAL_TERRAIN_SIDE)} fade={cloudFade}
       view={depthBlockView(camera)} {...cloudProjection}/>}
   </>;
 }

@@ -1,0 +1,57 @@
+/* Genes & evolution: person profile and gene pool page. */
+.evo-genome{margin:10px 0;padding:9px 10px;border:1px solid #3b4d62;background:#0c1527}
+.evo-genome-title{display:block;margin-bottom:6px;color:#b9d6a6;font:9px/1.6 var(--pixel)}
+.evo-genome-loci{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.evo-genome-loci li{display:grid;grid-template-columns:10.5em 1fr 9em 6.5em;align-items:center;gap:8px;
+  color:#c9d8e6;font:11px/1.4 'Space Mono',monospace}
+.evo-genome-loci em{color:#9fb2c7;font-style:normal}
+.evo-genome-loci small{color:#6f87a0;text-align:right}
+.evo-genome-bar{position:relative;height:8px;background:#1b2a42;border:1px solid #2c3d57}
+.evo-genome-bar::after{content:'';position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#50617b}
+.evo-genome-bar i{position:absolute;top:0;bottom:0;background:#5f8fbf;opacity:.55}
+.evo-genome-bar b{position:absolute;top:-3px;width:3px;height:12px;margin-left:-1px;background:#e9f2c8}
+.evo-genome-conditions{display:grid;gap:5px;margin:9px 0 0;padding:0;list-style:none}
+.evo-genome-conditions li{padding:5px 7px;border-left:3px solid #6f87a0;background:#111d33;
+  color:#dfe8f1;font:11px/1.45 'Space Mono',monospace}
+.evo-genome-conditions li span{color:#9fb2c7;text-transform:uppercase;font-size:10px}
+.evo-genome-conditions li p{margin:2px 0 0;color:#a9bacb}
+.evo-genome-conditions .is-harmful.is-affected{border-color:#e0705f}
+.evo-genome-conditions .is-mixed.is-affected{border-color:#e0b55f}
+.evo-genome-conditions .is-helpful.is-affected{border-color:#76c98a}
+.evo-genome-conditions .is-carrier{opacity:.8}
+.evo-genome-none{margin:8px 0 0;color:#87a0b5;font:11px/1.5 'Space Mono',monospace}
+
+.evo-genepool .evo-section-card{margin-top:14px}
+.evo-genepool-loci{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.evo-genepool-loci button{border:1px solid #3b4d62;background:#0c1527;color:#b4c6d8;padding:4px 8px;
+  font:11px/1.4 'Space Mono',monospace;cursor:pointer}
+.evo-genepool-loci button.is-on{border-color:#b9d6a6;color:#eef6dd;background:#1d2d24}
+.evo-genepool-note{color:#9fb2c7;font:11px/1.6 'Space Mono',monospace;margin:6px 0 0}
+.evo-genepool-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.evo-genepool-histogram{padding:8px 4px 2px}
+.evo-genepool-bars{display:flex;align-items:flex-end;gap:2px;height:120px;border-bottom:1px solid #50617b}
+.evo-genepool-bars span{flex:1;min-height:1px;opacity:.85}
+.evo-genepool-axis{display:flex;justify-content:space-between;margin-top:4px;color:#87a0b5;
+  font:10px/1.5 'Space Mono',monospace}
+.evo-genepool table{width:100%;border-collapse:collapse;color:#d5e1ec;font:11px/1.5 'Space Mono',monospace}
+.evo-genepool th,.evo-genepool td{padding:5px 6px;border-bottom:1px solid #22324a;text-align:left;vertical-align:top}
+.evo-genepool thead th{color:#87a0b5;font-weight:normal}
+.evo-genepool-conditions th small{display:block;color:#8399ae;font-weight:normal}
+.evo-genepool-conditions tr.is-harmful th{border-left:3px solid #e0705f}
+.evo-genepool-conditions tr.is-mixed th{border-left:3px solid #e0b55f}
+.evo-genepool-conditions tr.is-helpful th{border-left:3px solid #76c98a}
+.evo-genepool-conditions .is-up{color:#f0c27a}
+.evo-genepool-conditions .is-down{color:#8fc7f0}
+@media (max-width:620px){
+  .evo-genome-loci li{grid-template-columns:7em 1fr 5.5em}
+  .evo-genome-loci small{display:none}
+  .evo-genepool-conditions td:nth-child(2){display:none}
+}
+
+/* v2.45 peoples */
+.evo-people-tree { width: 100%; height: auto; }
+.evo-genome-people { margin: 2px 0 6px; color: #d9d2bb; font-size: 13px; }
+.evo-genome-people b { color: #f2dfae; font-weight: 600; }
+.evo-genepool-awaken { margin-top: 10px; padding: 8px 14px; border: 1px solid #b89b5e; border-radius: 6px;
+  background: #3a3220; color: #f2dfae; font-weight: 600; cursor: pointer; }
+.evo-genepool-awaken:hover { background: #4a3f26; }

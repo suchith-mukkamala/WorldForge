@@ -5,7 +5,8 @@ import {WorldforgeApp} from './WorldforgeApp';
 describe('v1.2.1: playback interface',()=>{
   it('offers a readable date and granular playback controls',()=>{
     const html=renderToStaticMarkup(<WorldforgeApp/>);
-    expect(html).toContain('WORLD DATE');
+    expect(html).toContain('aria-label="Live world statistics"');
+    expect(html).toContain('<small>Year</small>');
     expect(html).toContain('January');
     expect(html).toContain('+DAY');
     expect(html).toContain('+WEEK');

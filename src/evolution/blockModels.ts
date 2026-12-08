@@ -24,7 +24,9 @@ export const BLOCK_FACES=[
   {dx:0,dy:-1,dz:0,quad:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]],light:.95},
 ] as const;
 type Face={x:number;y:number;z:number;direction:number;color:string;occlusion?:number};
-export type BlockModel={key:string;faces:readonly Face[];feet:readonly Point[];footing:'stone'|'timber';sculpted?:boolean};
+export type BlockModel={key:string;faces:readonly Face[];feet:readonly Point[];footing:'stone'|'timber';sculpted?:boolean;
+  /** Size of one cube in model units. Refined close-up models use half cubes. */
+  scale?:number};
 
 const stride=32,layer=stride*stride;
 const cell=(x:number,y:number,z:number)=>x+16+(y+16)*stride+z*layer;
@@ -85,6 +87,81 @@ export function extendBlockFootings(source:BlockModel,depths:readonly number[],
   fittedModels.set(key,grounded);
   return grounded;
 }
+
+const refinedModels=new Map<string,BlockModel>();
+const foliage=(color:string)=>{
+  const rgb=parseInt(color.slice(1),16),r=rgb>>16,g=rgb>>8&255,b=rgb&255;
+  return g>r+6&&g-(r+b)/2>9;
+};
+function shadeHex(color:string,factor:number){
+  const rgb=parseInt(color.slice(1),16);
+  const c=(v:number)=>Math.max(0,Math.min(255,Math.round(v*factor)));
+  return '#'+((c(rgb>>16)<<16|c(rgb>>8&255)<<8|c(rgb&255))>>>0).toString(16).padStart(6,'0');
+}
+/** A close-up version of a model with cubes half the size. Every cube is
+ * split in eight. On leaves, corners on the crown's outline are nibbled away
+ * so it reads rounder, a few small tufts poke out of the top, and
+ * neighboring leaves get slightly different shades. On everything else
+ * (`courses`), alternate rows of half cubes are shaded so walls and roofs
+ * show stone courses, planks and shingles. Models that are too big for the
+ * finer lattice come back unchanged. */
+function refineModel(source:BlockModel,mode:'leaf'|'courses'|'stone'):BlockModel{
+  if(source.scale!==undefined||source.sculpted)return source;
+  const courses=mode==='courses',stone=mode==='stone';
+  const key=source.key+(courses?':masonry':stone?':stone':':fine');
+  const cached=refinedModels.get(key);
+  if(cached)return cached;
+  const cubes=new Map<number,string>();
+  for(const f of source.faces)cubes.set(cell(f.x,f.y,f.z),f.color);
+  const anyLeaf=[...cubes.values()].some(foliage);
+  if(mode==='leaf'&&!anyLeaf){refinedModels.set(key,source);return source;}
+  let fits=true;
+  const refined=model(key,grid=>{
+    for(const [index,color] of cubes){
+      const z=Math.floor(index/layer),plane=index-z*layer;
+      const x=plane%stride-16,y=Math.floor(plane/stride)-16;
+      if(x<-8||x>7||y<-8||y>7){fits=false;return;}
+      const leaf=foliage(color);
+      const open=(dx:number,dy:number,dz:number)=>!cubes.has(cell(x+dx,y+dy,z+dz));
+      for(let k=0;k<2;k++)for(let j=0;j<2;j++)for(let i=0;i<2;i++){
+        const sx=x*2+i,sy=y*2+j,sz=z*2+k;
+        const h=terrainHash(sx+sz*41,sy,6151);
+        let tone=color;
+        if(stone){
+          // Rock and crystal: chip outer corners, then shade each half cube
+          // as a small facet, a little brighter towards the top of a run.
+          const ex=open(i?1:-1,0,0),ey=open(0,j?1:-1,0),ez=k?open(0,0,1):open(0,0,-1);
+          if(ex&&ey&&ez&&k&&h<.55)continue;
+          const facet=terrainHash(Math.floor(sx/2)+sz*13,Math.floor(sy/2)+sz*7,9203);
+          tone=shadeHex(color,.92+facet*.1+(k&&ez?.07:0)+(h>.94?.08:0));
+        }else if(leaf){
+          const ex=open(i?1:-1,0,0),ey=open(0,j?1:-1,0),ez=k?open(0,0,1):open(0,0,-1);
+          // An outer corner: open on all three sides.
+          if(ex&&ey&&ez&&h<.72)continue;
+          tone=shadeHex(color,.93+h*.15);
+          if(k&&ez&&(ex||ey)&&h>.9)tone=shadeHex(color,1.14);
+        }else if(courses){
+          // Courses: every other row is a touch darker, and the blocks in a
+          // row are staggered against the row below like laid stone.
+          const block=terrainHash(Math.floor((sx+sy+(sz&1))/2),sz,7741);
+          tone=shadeHex(color,(sz&1?.95:1.01)*(.965+block*.07));
+        }
+        grid.box(sx,sy,sz,1,1,1,tone);
+        if(leaf&&k&&open(0,0,1)&&h<.07)grid.box(sx,sy,sz+1,1,1,1,shadeHex(color,1.1));
+      }
+    }
+  },0,source.footing,refinedModels);
+  const result=fits?{...refined,scale:.5}:source;
+  refinedModels.set(key,result);
+  return result;
+}
+/** Trees up close: half-size leaf cubes with a rounder crown. */
+export const refineFoliage=(source:BlockModel)=>refineModel(source,'leaf');
+/** Buildings up close: half-size cubes with courses on walls and roofs. */
+export const refineMasonry=(source:BlockModel)=>refineModel(source,'courses');
+/** Underworld rock, crystal and fungus up close: half-size cubes with
+ * chipped corners and faceted shading. */
+export const refineStone=(source:BlockModel)=>refineModel(source,'stone');
 
 class BlockGrid {
   readonly cells=new Map<number,string>();
