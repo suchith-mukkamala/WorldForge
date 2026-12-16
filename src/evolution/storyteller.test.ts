@@ -15,6 +15,7 @@ describe('the Storyteller',()=>{
       expect(c.title.length).toBeGreaterThan(5);
       expect(c.text).toMatch(/souls/);
       expect(c.text).not.toMatch(/—/);
+      expect(c.text).not.toMatch(/\. [a-z]/);
     }
     expect(world.events.some(e=>/Chapter II/.test(e.message))).toBe(true);
     expect(isWorld(world)).toBe(true);

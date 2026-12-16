@@ -191,7 +191,7 @@ export function tellStory(world:World){
     fate=sick?{kind:'fever',text:sick}:{kind:'winter',text:longWinter(world)};
   }else if(roll>.75)fate={kind:'omen',text:pick(OMENS,seed,year,5)};
 
-  const chapter:Chapter={number:(last?.number??0)+1,from,year,title,text:sentences.join(' '),
+  const chapter:Chapter={number:(last?.number??0)+1,from,year,title,text:sentences.map(line=>line[0].toUpperCase()+line.slice(1)).join(' '),
     moments,population:endPop,...(fate?{fate}:{})};
   world.chronicle=[...chapters,chapter].slice(-MAX_CHAPTERS);
   world.events.push({id:world.nextEventId++,year,type:'world',
