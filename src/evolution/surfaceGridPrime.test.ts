@@ -13,6 +13,15 @@ describe('surface grid from the terrain worker',()=>{
     expect(surfaceGrid(page)).toBe(copy);
     expect(copy.ground).toEqual(built.ground);
   });
+  it('keeps the grid it has when the worker sends another copy',()=>{
+    const page=createWorld({seed:34,size:'small'});
+    const first=structuredClone(surfaceGrid(createWorld({seed:34,size:'small'})));
+    const second=structuredClone(first);
+    expect(primeSurfaceGrid(page,first)).toBe(first);
+    // Swapping in each copy made the page redraw the land without end.
+    expect(primeSurfaceGrid(page,second)).toBe(first);
+    expect(cachedSurfaceGrid(page)).toBe(first);
+  });
   it('ignores a grid of the wrong size',()=>{
     const small=surfaceGrid(createWorld({seed:32,size:'small'}));
     const other=createWorld({seed:33,size:'medium'});

@@ -6,6 +6,7 @@ Worldforge began as Evolution Lab (Lab 04) in [CircuitBuilder](https://github.co
 
 ## What you can do
 
+- **v2.47.1 — Steady Close-ups** fixes the map flickering and turning blocky when zoomed in, most visible in Stacked 3D. Each finished terrain render handed back a fresh copy of the land, which made the page think the land had changed and render it again without end. The first copy is now kept, so close-ups stay sharp and the terrain worker rests when nothing changes.
 - **v2.47.0 — Legends and Moods** gives every chapter of the Chronicle a **figure of the age**: the person whose deeds stood out most, such as founding a town or a faith, awakening an innate gift or working out something new. Click their name to open their family and life story. The Storyteller now has a **mood** you can change on the Chronicle page. Gentle rarely brings hardship and is quick to help, Balanced behaves as before, and Harsh tests any world that does well, often twice in a row. When a new chapter is written, a banner appears on the map with a link to read it.
 - **v2.46.0 — The Storyteller** gives every new world a storyteller that writes its history. Every 25 years it looks over the world and writes a chapter in the new **Chronicle** page (under **Explore**): a title for the age, how the peoples fared, which towns rose and fell, the eldest alive, and a few remembered moments. Like a game master it also watches the tension. A world that has thrived for too long may meet a long winter or a fever, a world in trouble may be granted bountiful years, and now and then there is only a strange omen. Every turn of fate runs through the simulation, so cold tolerance, immunity, healers and full granaries decide who comes through. Older worlds can invite the Storyteller from the Chronicle page, and it can be turned off when creating a world.
 
@@ -203,7 +204,7 @@ The long-run simulation is intentionally more expensive than unit tests. The sim
 
 ## Project roadmap
 
-- **Current** — v2.47.0 adds figures of the age, Storyteller moods and chapter banners. v2.46.0 adds the Storyteller and its Chronicle. v2.45.1 smooths the passing of years, and v2.45.0 adds peoples that split off as their genes drift apart, on top of light and shadow, a full-screen atlas, close-up detail and diploid genetics. GitHub Pages publishes compiled Vite output under `/WorldForge/`.
+- **Current** — v2.47.1 steadies zoomed-in close-ups. v2.47.0 adds figures of the age, Storyteller moods and chapter banners. v2.46.0 adds the Storyteller and its Chronicle. v2.45.1 smooths the passing of years, and v2.45.0 adds peoples that split off as their genes drift apart, on top of light and shadow, a full-screen atlas, close-up detail and diploid genetics. GitHub Pages publishes compiled Vite output under `/WorldForge/`.
 - **Play:** observe from the atlas, intervene in God Mode, or Descend as a mortal and walk the same world. Press **P** on the atlas to pause or resume time, and **?** for that hint. Mortal exploration keeps its own keys.
 - **Future visual direction** — Keep the pixel-art atlas and Descend view. Later, explore procedurally generated planets, additional realms, and interplanetary travel. Inhabiting an existing resident remains a future option.
 

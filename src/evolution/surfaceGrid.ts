@@ -58,9 +58,16 @@ export function cachedSurfaceGrid(world:SurfaceWorld):SurfaceGrid|undefined{
   return cachedFor(gridKey(world));
 }
 /** Store a grid built elsewhere (the terrain worker) for this world, so the
- * page does not build the same grid again. */
-export function primeSurfaceGrid(world:SurfaceWorld,grid:SurfaceGrid){
-  if(grid.columns===world.width*SIDE&&grid.rows===world.height*SIDE)remember(gridKey(world),grid);
+ * page does not build the same grid again. A grid already cached for the
+ * same world is kept: every worker result carries a fresh copy, and swapping
+ * in each one would make the page think the land changed and redraw it
+ * again, forever. Returns the grid the page should use. */
+export function primeSurfaceGrid(world:SurfaceWorld,grid:SurfaceGrid):SurfaceGrid|undefined{
+  if(grid.columns!==world.width*SIDE||grid.rows!==world.height*SIDE)return;
+  const key=gridKey(world),kept=cachedFor(key);
+  if(kept)return kept;
+  remember(key,grid);
+  return grid;
 }
 export function surfaceGrid(world:SurfaceWorld):SurfaceGrid{
   const key=gridKey(world),cached=cachedFor(key);
