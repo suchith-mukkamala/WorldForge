@@ -47,6 +47,7 @@ import {birthInnateTrait,innateTrait,isInnateTrait,type InnateTraitId} from './i
 import {naturalAwakeningPlan,isAwakeningRecord,type AwakeningRecord} from './awakening';
 import {isTraitHeritage,type TraitHeritage} from './traitHeritage';
 import {activeTraitBonus} from './traitEffects';
+import {isChronicle,tellStory,type Chapter} from './storyteller';
 import {advancePublicHealth,isDiseaseRecord,isPublicHealthState,
   type DiseaseRecord,type PublicHealthState} from './publicHealth';
 import {validAdventurePlace,type AdventurePlace} from './adventurePlaces';
@@ -95,6 +96,8 @@ export type WorldSettings={
   climateEcology?:boolean;
   /** Two copies of every gene and inherited conditions. Absent on older saves. */
   genetics?:boolean;
+  /** A storyteller writes the world's history and stages turns of fate. */
+  storyteller?:boolean;
 };
 export type Genes={vigor:number;curiosity:number;fertility:number;social:number};
 export type Ancestry=Record<Species,number>;
@@ -192,7 +195,9 @@ export type World={version:2;settings:WorldSettings;width:number;height:number;
   shipments?:Shipment[];nextShipmentId?:number;
   transport?:TransportNetwork;tradeRelations?:TradeRelation[];
   institutions?:Institutions;knowledge?:KnowledgeState;ancientSites?:AncientSite[];
-  expeditions?:ExpeditionRecord[];culture?:CultureState};
+  expeditions?:ExpeditionRecord[];culture?:CultureState;
+  /** Chapters the storyteller has written, oldest first. */
+  chronicle?:Chapter[]};
 export const SPECIES:Species[]=['human','elf','dwarf','demon'];
 export const SPECIES_INFO:Record<Species,{name:string;symbol:string;color:string;
   lifespan:number;maturity:number;fertility:number;wander:number;metabolism:number;
@@ -274,6 +279,7 @@ export function normalizeSettings(input:Partial<WorldSettings>={}):WorldSettings
     ...(typeof input.floatingIslands==='boolean'?{floatingIslands:input.floatingIslands}:{}),
     ...(typeof input.climateEcology==='boolean'?{climateEcology:input.climateEcology}:{}),
     ...(typeof input.genetics==='boolean'?{genetics:input.genetics}:{}),
+    ...(typeof input.storyteller==='boolean'?{storyteller:input.storyteller}:{}),
     ...(input.layout&&WORLD_LAYOUTS.includes(input.layout)?{layout:input.layout}:{})};
 }
 export function population(world:Pick<World,'agents'>):Record<Species,number>{
@@ -479,6 +485,7 @@ export function stepWorld(previous:World):World{
     wildlife:previous.wildlife?.map(herd=>({...herd})),
     ...(previous.geneHistory?{geneHistory:[...previous.geneHistory]}:{}),
     ...(previous.clades?{clades:previous.clades}:{}),
+    ...(previous.chronicle?{chronicle:previous.chronicle}:{}),
     shipments:previous.shipments?.map(t=>({...t,route:[...t.route]}))??[],
     nextShipmentId:previous.nextShipmentId??1,
     transport:previous.transport?cloneTransport(previous.transport):undefined,
@@ -862,6 +869,7 @@ export function stepWorld(previous:World):World{
   checkSpeciation(world);
   world.history.push(sample(world,births,deaths,yearVitals));
   if(world.history.length>400)world.history=world.history.slice(-400);
+  tellStory(world);
   return world;
 }
 export function advanceWorld(world:World,years:number):World{
@@ -958,6 +966,7 @@ export function isWorld(value:unknown):value is World{
     settings.floatingIslands!==undefined&&typeof settings.floatingIslands!=='boolean'||
     settings.climateEcology!==undefined&&typeof settings.climateEcology!=='boolean'||
     settings.genetics!==undefined&&typeof settings.genetics!=='boolean'||
+    settings.storyteller!==undefined&&typeof settings.storyteller!=='boolean'||
     !Number.isFinite(settings.resourceLevel)||settings.resourceLevel<.5||
     settings.resourceLevel>1.8||!Number.isFinite(settings.wandering)||
     settings.wandering<.5||settings.wandering>1.8||
@@ -1009,6 +1018,7 @@ export function isWorld(value:unknown):value is World{
   if(w.geneHistory!==undefined&&(!w.settings?.genetics||!isGeneHistory(w.geneHistory)))
     return false;
   if(w.clades!==undefined&&(!w.settings?.genetics||!isClades(w.clades)))return false;
+  if(w.chronicle!==undefined&&!isChronicle(w.chronicle))return false;
   const cladeIds=new Map((w.clades??[]).map(c=>[c.id,c.species]));
   const badClade=(x:{clade?:unknown;species:Species})=>x.clade!==undefined&&
     cladeIds.get(x.clade as number)!==x.species;

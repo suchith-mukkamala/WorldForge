@@ -44,6 +44,7 @@ export function WorldCreator({
     floatingIslands:current.floatingIslands??true,
     climateEcology:current.climateEcology??true,
     genetics:current.genetics??true,
+    storyteller:current.storyteller??true,
   }));
   const update=<K extends keyof WorldSettings>(key:K,value:WorldSettings[K])=>
     setDraft(state=>({...state,[key]:value}));
@@ -226,6 +227,14 @@ export function WorldCreator({
               <span><b>GENES & EVOLUTION</b>
                 <small>Children inherit one copy of each gene from each parent, including
                   hidden conditions. Peoples adapt to the lands they settle.</small>
+              </span>
+            </label>
+            <label className="evo-hybrid-toggle" htmlFor="evo-storyteller">
+              <input id="evo-storyteller" type="checkbox" checked={!!draft.storyteller}
+                onChange={e=>update('storyteller',e.target.checked)}/>
+              <span><b>THE STORYTELLER</b>
+                <small>Writes the world's history in the Chronicle every 25 years, and now and
+                  then stages a turn of fate: a long winter, a fever or a bountiful harvest.</small>
               </span>
             </label>
             <label className="evo-hybrid-toggle" htmlFor="evo-living-biomes">

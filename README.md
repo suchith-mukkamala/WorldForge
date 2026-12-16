@@ -6,6 +6,8 @@ Worldforge began as Evolution Lab (Lab 04) in [CircuitBuilder](https://github.co
 
 ## What you can do
 
+- **v2.46.0 — The Storyteller** gives every new world a storyteller that writes its history. Every 25 years it looks over the world and writes a chapter in the new **Chronicle** page (under **Explore**): a title for the age, how the peoples fared, which towns rose and fell, the eldest alive, and a few remembered moments. Like a game master it also watches the tension. A world that has thrived for too long may meet a long winter or a fever, a world in trouble may be granted bountiful years, and now and then there is only a strange omen. Every turn of fate runs through the simulation, so cold tolerance, immunity, healers and full granaries decide who comes through. Older worlds can invite the Storyteller from the Chronicle page, and it can be turned off when creating a world.
+
 - **v2.45.1 — Smoother Years** fixes two annoyances while time passes. The map no longer jumps back to the center when the land changes or a new year starts, so the view stays where you left it. The pauses as seasons and years turn are much shorter: the terrain is redrawn in the background and the page keeps showing the last finished image until the new one is ready, instead of rebuilding the land on the main thread. Older worlds also stop rebuilding their height map every year.
 
 - **v2.45.0 — Peoples** lets a species split into peoples of its own in worlds with **GENES & EVOLUTION**. When a group of towns stays apart long enough for its genes to drift clearly away from the rest, it becomes a new people with a name drawn from what sets it apart, such as the Frost Dwarves of Ironhold. Peoples of the same species can still have children together, though less often. The **Gene Pool** tab shows a family tree of every people, the ones that died out included, and a person's genetic profile names the people they belong to. Worlds made before genetics existed can now **awaken genes** from the **Gene Pool** tab: everyone alive gets genes built from the traits they already have, so nothing changes on the day, and from then on traits are inherited. Up close, Underworld crystals, spires and fungus switch to half-size cubes with chipped corners and faceted shading. The **Places** menu no longer opens under the details panel, and the top bars take less room on phones.
@@ -200,7 +202,7 @@ The long-run simulation is intentionally more expensive than unit tests. The sim
 
 ## Project roadmap
 
-- **Current** — v2.45.1 smooths the passing of years. v2.45.0 adds peoples that split off as their genes drift apart, on top of light and shadow, a full-screen atlas, close-up detail and diploid genetics. GitHub Pages publishes compiled Vite output under `/WorldForge/`.
+- **Current** — v2.46.0 adds the Storyteller and its Chronicle. v2.45.1 smooths the passing of years, and v2.45.0 adds peoples that split off as their genes drift apart, on top of light and shadow, a full-screen atlas, close-up detail and diploid genetics. GitHub Pages publishes compiled Vite output under `/WorldForge/`.
 - **Play:** observe from the atlas, intervene in God Mode, or Descend as a mortal and walk the same world. Press **P** on the atlas to pause or resume time, and **?** for that hint. Mortal exploration keeps its own keys.
 - **Future visual direction** — Keep the pixel-art atlas and Descend view. Later, explore procedurally generated planets, additional realms, and interplanetary travel. Inhabiting an existing resident remains a future option.
 

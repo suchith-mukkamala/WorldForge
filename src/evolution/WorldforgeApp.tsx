@@ -1,4 +1,6 @@
 import {awakenGenetics} from './genetics';
+import {inviteStoryteller} from './storyteller';
+import {ChronicleView} from './ChronicleView';
 import {TIMES_OF_DAY,TIME_OF_DAY_LABEL,type TimeOfDay} from './sceneLighting';
 import {ATLAS_PERSON_SIZE} from './personSpriteScale';
 import {calderaRiver} from './caldera';
@@ -106,11 +108,11 @@ function initialWorld():World{
   return createWorld({...DEFAULT_SETTINGS,layout:DEFAULT_WORLD_LAYOUT,
     livingBiomes:true,regionalGeography:true,regionalBiomes:true,riverlands:true,
     landforms:DEFAULT_LANDFORMS,terrainCells:true,floatingIslands:true,worldTree:true,
-    climateEcology:true,volcanicWorld:true,genetics:true,
+    climateEcology:true,volcanicWorld:true,genetics:true,storyteller:true,
     seed:typeof window==='undefined'?DEFAULT_SETTINGS.seed:freshWorldSeed(DEFAULT_SETTINGS.seed),
   });
 }
-type Tab='world'|'creator'|'history'|'genes'|'family'|'people'|'knowledge'|'codex'|'powers'|
+type Tab='world'|'creator'|'history'|'genes'|'chronicle'|'family'|'people'|'knowledge'|'codex'|'powers'|
   'settlements'|'culture'|'descent'|'underworld'|'stacked';
 type AtlasPoint=Point&{elevation?:number;closeup?:boolean};
 const format=(n:number)=>n.toLocaleString('en-US');
@@ -1194,7 +1196,7 @@ export function WorldforgeApp(){
               ['people','◉ PEOPLE'],['family','♡ FAMILIES'],
               ['knowledge','✧ EXPEDITIONS & KNOWLEDGE'],
               ['culture','⚖ BELIEFS & GOVERNMENT'],
-              ['codex','✦ DIVINE CODEX'],['genes','⚘ GENE POOL'],['history','≋ HISTORY']] as const)
+              ['codex','✦ DIVINE CODEX'],['genes','⚘ GENE POOL'],['chronicle','❦ CHRONICLE'],['history','≋ HISTORY']] as const)
               .map(([page,title])=><button key={page}
                 className={tab===page?'active':''}
                 aria-current={tab===page?'page':undefined}
@@ -1215,6 +1217,7 @@ export function WorldforgeApp(){
       current={world.settings} onCreate={startWorld} onReturn={()=>navigate('world')}/>:
     tab==='history'?<EvolutionHistory world={world}/>:
     tab==='genes'?<GenePoolView world={world} onAwaken={()=>setWorld(w=>awakenGenetics(w))}/>:
+    tab==='chronicle'?<ChronicleView world={world} onInvite={()=>setWorld(w=>inviteStoryteller(w))}/>:
     tab==='settlements'?<Suspense fallback={<main className="evo-history-page" role="status">
       Opening the settlement atlas…</main>}><SettlementView world={world}
       selectedId={selectedSettlementId} onFindOnMap={findSettlement}

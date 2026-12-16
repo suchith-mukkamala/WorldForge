@@ -1,0 +1,38 @@
+/* The Chronicle: the Storyteller's book of ages. */
+.evo-chronicle-invite { margin-top: 10px; padding: 8px 14px; border: 1px solid #b89b5e; border-radius: 6px;
+  background: #3a3220; color: #f2dfae; font-weight: 600; cursor: pointer; }
+.evo-chronicle-invite:hover { background: #4a3f26; }
+.evo-chronicle-next { margin: 0 0 14px; color: #9fb3c2; font-size: 13px; }
+.evo-chronicle-book { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; max-width: 860px; }
+.evo-chronicle-chapter { padding: 20px 24px 18px; border-radius: 10px;
+  background: linear-gradient(180deg, #f3e8cf, #eadbb8); color: #3a2c1a;
+  border: 1px solid #c8b083; box-shadow: 0 6px 18px rgba(0,0,0,.28), inset 0 0 40px rgba(140,100,40,.12); }
+.evo-chronicle-chapter header { display: grid; gap: 2px; margin-bottom: 10px;
+  border-bottom: 1px solid rgba(90,64,30,.25); padding-bottom: 10px; }
+.evo-chronicle-number { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #8a6a3c; }
+.evo-chronicle-chapter h3 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 24px;
+  font-weight: 600; color: #2e2112; }
+.evo-chronicle-years { font-size: 12px; color: #7d6544; }
+.evo-chronicle-text { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 16px; line-height: 1.6; }
+.evo-chronicle-text::first-letter { float: left; font-size: 46px; line-height: .9; padding: 4px 6px 0 0;
+  color: #7a3b1d; font-weight: 700; }
+.evo-chronicle-moments { margin: 12px 0 0; padding-left: 18px; font-size: 13px; color: #5c4729; font-style: italic; }
+.evo-chronicle-moments li { margin: 2px 0; }
+.evo-chronicle-fate { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 10px 14px;
+  border-radius: 8px; background: rgba(60,40,20,.08); border-left: 3px solid #8a6a3c; }
+.evo-chronicle-fate > span { font-size: 22px; line-height: 1.2; }
+.evo-chronicle-fate b { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #6d5330; }
+.evo-chronicle-fate p { margin: 2px 0 0; font-family: Georgia, 'Times New Roman', serif; font-size: 14px; line-height: 1.5; }
+.evo-chronicle-fate.is-winter { border-left-color: #4f7aa0; background: rgba(79,122,160,.12); }
+.evo-chronicle-fate.is-winter > span { color: #3d6488; }
+.evo-chronicle-fate.is-fever { border-left-color: #a0473a; background: rgba(160,71,58,.1); }
+.evo-chronicle-fate.is-fever > span { color: #8e3a2e; }
+.evo-chronicle-fate.is-bounty { border-left-color: #6d8f3a; background: rgba(109,143,58,.12); }
+.evo-chronicle-fate.is-bounty > span { color: #557129; }
+.evo-chronicle-fate.is-omen { border-left-color: #6d5aa0; background: rgba(109,90,160,.1); }
+.evo-chronicle-fate.is-omen > span { color: #5a4889; }
+@media (max-width: 640px) {
+  .evo-chronicle-chapter { padding: 16px; }
+  .evo-chronicle-chapter h3 { font-size: 20px; }
+  .evo-chronicle-text { font-size: 15px; }
+}
