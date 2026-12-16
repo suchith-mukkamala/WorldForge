@@ -1,5 +1,5 @@
 import type {World} from './engine';
-import {CHAPTER_YEARS,romanNumeral,type FateKind} from './storyteller';
+import {CHAPTER_YEARS,MOOD_INFO,MOODS,romanNumeral,type FateKind,type StorytellerMood} from './storyteller';
 
 const FATE_MARK:Record<FateKind,{icon:string;label:string}>={
   winter:{icon:'❄',label:'A turn of fate'},
@@ -10,10 +10,15 @@ const FATE_MARK:Record<FateKind,{icon:string;label:string}>={
 
 /** The book the Storyteller writes: one chapter for each age of the world,
  * newest first, with the turns of fate it staged along the way. */
-export function ChronicleView({world,onInvite}:{world:World;
+export function ChronicleView({world,onInvite,onMood,onOpenPerson}:{world:World;
   /** Brings the Storyteller into a world made without one. */
-  onInvite?:()=>void}){
+  onInvite?:()=>void;
+  /** Changes how the Storyteller treats the world. */
+  onMood?:(mood:StorytellerMood)=>void;
+  /** Opens a person's life story. */
+  onOpenPerson?:(id:number)=>void}){
   const chapters=world.chronicle??[];
+  const mood=world.settings.storytellerMood??'balanced';
   const next=(Math.floor(world.year/CHAPTER_YEARS)+1)*CHAPTER_YEARS;
   return <main className="evo-history-page evo-chronicle">
     <header className="evo-section-header"><div>
@@ -30,8 +35,17 @@ export function ChronicleView({world,onInvite}:{world:World;
       {!world.settings.storyteller&&onInvite&&<button type="button" className="evo-chronicle-invite"
         onClick={onInvite}>❦ Invite the Storyteller</button>}
     </div></header>
-    {world.settings.storyteller&&<p className="evo-chronicle-next">
-      {chapters.length?'The next chapter':'The first chapter'} will be written in year {next}.</p>}
+    {world.settings.storyteller&&<div className="evo-chronicle-controls">
+      <p className="evo-chronicle-next">
+        {chapters.length?'The next chapter':'The first chapter'} will be written in year {next}.</p>
+      {onMood&&<div className="evo-chronicle-mood" role="group" aria-label="The Storyteller's mood">
+        <small>Mood</small>
+        {MOODS.map(m=><button key={m} type="button" className={m===mood?'is-on':''}
+          aria-pressed={m===mood} title={MOOD_INFO[m].text} onClick={()=>onMood(m)}>
+          {MOOD_INFO[m].name}</button>)}
+        <span>{MOOD_INFO[mood].text}</span>
+      </div>}
+    </div>}
     <ol className="evo-chronicle-book" reversed>
       {[...chapters].reverse().map(chapter=>{
         const mark=chapter.fate&&FATE_MARK[chapter.fate.kind];
@@ -46,6 +60,14 @@ export function ChronicleView({world,onInvite}:{world:World;
           {chapter.moments.length>0&&<ul className="evo-chronicle-moments" aria-label="Remembered moments">
             {chapter.moments.map((moment,i)=><li key={i}>{moment}</li>)}
           </ul>}
+          {chapter.figure&&<aside className="evo-chronicle-figure">
+            <span aria-hidden="true">♜</span>
+            <div><b>Figure of the age</b>
+              {onOpenPerson?<button type="button" className="evo-chronicle-name"
+                onClick={()=>onOpenPerson(chapter.figure!.id)}>{chapter.figure.name}</button>:
+                <strong className="evo-chronicle-name">{chapter.figure.name}</strong>}
+              <p>{chapter.figure.deed.replace(/\.$/,'')} (year {chapter.figure.year}).</p></div>
+          </aside>}
           {chapter.fate&&mark&&<aside className={'evo-chronicle-fate is-'+chapter.fate.kind}>
             <span aria-hidden="true">{mark.icon}</span>
             <div><b>{mark.label}</b><p>{chapter.fate.text}</p></div>

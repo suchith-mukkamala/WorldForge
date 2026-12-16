@@ -2,7 +2,37 @@
 .evo-chronicle-invite { margin-top: 10px; padding: 8px 14px; border: 1px solid #b89b5e; border-radius: 6px;
   background: #3a3220; color: #f2dfae; font-weight: 600; cursor: pointer; }
 .evo-chronicle-invite:hover { background: #4a3f26; }
-.evo-chronicle-next { margin: 0 0 14px; color: #9fb3c2; font-size: 13px; }
+.evo-chronicle-controls { display: grid; gap: 8px; margin: 0 0 16px; max-width: 860px; }
+.evo-chronicle-next { margin: 0; color: #9fb3c2; font-size: 13px; }
+.evo-chronicle-mood { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.evo-chronicle-mood small { color: #9fb3c2; letter-spacing: .1em; text-transform: uppercase; font-size: 11px; margin-right: 4px; }
+.evo-chronicle-mood button { padding: 4px 12px; border-radius: 999px; border: 1px solid #5d6b75;
+  background: transparent; color: #cfd9e0; cursor: pointer; font-size: 12px; }
+.evo-chronicle-mood button.is-on { background: #3a3220; border-color: #b89b5e; color: #f2dfae; }
+.evo-chronicle-mood span { flex-basis: 100%; color: #8ea2b0; font-size: 12px; }
+.evo-chronicle-figure { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 10px 14px;
+  border-radius: 8px; background: rgba(150,110,40,.12); border-left: 3px solid #b08a3e; }
+.evo-chronicle-figure > span { font-size: 20px; line-height: 1.3; color: #8a6a2c; }
+.evo-chronicle-figure b { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #6d5330; }
+.evo-chronicle-name { padding: 0; border: 0; background: none; font: 600 17px Georgia, 'Times New Roman', serif;
+  color: #5a2f12; }
+button.evo-chronicle-name { cursor: pointer; text-decoration: underline dotted rgba(90,47,18,.5); text-underline-offset: 3px; }
+button.evo-chronicle-name:hover { color: #7a3b1d; }
+.evo-chronicle-figure p { margin: 2px 0 0; font-family: Georgia, 'Times New Roman', serif; font-size: 14px; line-height: 1.5; }
+.evo-chapter-banner { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 60;
+  display: flex; align-items: center; gap: 14px; max-width: min(560px, calc(100vw - 32px)); padding: 12px 16px 12px 18px;
+  border-radius: 10px; background: linear-gradient(180deg, #f3e8cf, #e6d4ab); color: #3a2c1a;
+  border: 1px solid #c8b083; box-shadow: 0 10px 30px rgba(0,0,0,.45); animation: evo-banner-in .5s ease-out; }
+.evo-chapter-banner > span { font-size: 26px; color: #7a3b1d; }
+.evo-chapter-banner div { display: grid; gap: 1px; min-width: 0; }
+.evo-chapter-banner small { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #8a6a3c; }
+.evo-chapter-banner strong { font: 600 18px Georgia, 'Times New Roman', serif; color: #2e2112; }
+.evo-chapter-banner em { font-size: 12px; color: #6d5330; }
+.evo-chapter-banner button { padding: 6px 12px; border-radius: 6px; border: 1px solid #8a6a3c; background: #3a3220;
+  color: #f2dfae; cursor: pointer; font-weight: 600; white-space: nowrap; }
+.evo-chapter-banner button.is-close { background: transparent; color: #6d5330; border-color: transparent; padding: 6px 8px; }
+@keyframes evo-banner-in { from { opacity: 0; transform: translate(-50%, 16px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .evo-chapter-banner { animation: none; } }
 .evo-chronicle-book { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; max-width: 860px; }
 .evo-chronicle-chapter { padding: 20px 24px 18px; border-radius: 10px;
   background: linear-gradient(180deg, #f3e8cf, #eadbb8); color: #3a2c1a;

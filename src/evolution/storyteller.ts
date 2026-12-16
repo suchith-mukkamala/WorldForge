@@ -1,4 +1,4 @@
-import type {Agent,Sample,Species,World,WorldEvent} from './engine';
+import type {Agent,LineageRecord,LifeMoment,Sample,Species,World,WorldEvent} from './engine';
 import {climateExposure,geneticEffects} from './genetics';
 import {DISEASES,type DiseaseId} from './publicHealth';
 import {rootCladeName} from './speciation';
@@ -13,8 +13,25 @@ import {personName} from './identity';
 export const CHAPTER_YEARS=25;
 export const FATES=['winter','fever','bounty','omen'] as const;
 export type FateKind=typeof FATES[number];
+/** How the Storyteller treats the world. A gentle one rarely brings hardship
+ * and is quick to help; a harsh one tests every world that does well. */
+export const MOODS=['gentle','balanced','harsh'] as const;
+export type StorytellerMood=typeof MOODS[number];
+export const MOOD_INFO:Record<StorytellerMood,{name:string;text:string}>={
+  gentle:{name:'Gentle',text:'Rarely brings hardship, and when it does the winters are mild. Quick to help a world in trouble.'},
+  balanced:{name:'Balanced',text:'Lets a world thrive for a while, then tests it. Helps a world in trouble more often than not.'},
+  harsh:{name:'Harsh',text:'Tests any world that is doing well, often twice in a row, and seldom helps. Winters bite deeper.'},
+};
+type Tuning={mercy:number;trouble:number;boom:number;fever:number;harm:number;twice:boolean};
+const TUNING:Record<StorytellerMood,Tuning>={
+  gentle:{mercy:.9,trouble:.3,boom:.15,fever:0,harm:.6,twice:false},
+  balanced:{mercy:.7,trouble:.65,boom:.1,fever:.5,harm:1,twice:false},
+  harsh:{mercy:.35,trouble:.85,boom:0,fever:.6,harm:1.3,twice:true},
+};
+/** The person who stood out most in an age, and what they did. */
+export type Figure={id:number;name:string;deed:string;year:number};
 export type Chapter={number:number;from:number;year:number;title:string;text:string;
-  moments:string[];population:number;fate?:{kind:FateKind;text:string}};
+  moments:string[];population:number;fate?:{kind:FateKind;text:string};figure?:Figure};
 
 const MAX_CHAPTERS=80,MIN_FOR_TROUBLE=60;
 
@@ -67,14 +84,14 @@ const SPECIES:readonly Species[]=['human','elf','dwarf','demon'];
 const speciesName=(s:Species)=>rootCladeName(s).toLowerCase();
 
 /** Turns of fate. Each changes the world in place and says what happened. */
-function longWinter(world:World):string{
+function longWinter(world:World,scale=1):string{
   const genetic=!!world.settings.genetics;
   let hardest=0;
   world.agents=world.agents.map(a=>{
     const biome=world.tiles[a.y*world.width+a.x]?.biome??'plains';
     const cold=.45+climateExposure(biome)[0]*.55;
     const effects=geneticEffects(a);
-    const harm=genetic?6+60*cold*Math.max(0,1.15-effects.cold)*effects.coldStress:6+14*cold;
+    const harm=scale*(genetic?6+60*cold*Math.max(0,1.15-effects.cold)*effects.coldStress:6+14*cold);
     hardest=Math.max(hardest,harm);
     return {...a,health:Math.max(6,a.health-harm)};
   });
@@ -179,24 +196,68 @@ export function tellStory(world:World){
   const moments=RANK.map(type=>events.find(e=>e.type===type&&e.message.length<=160&&!dull.test(e.message)))
     .filter((e):e is WorldEvent=>!!e).slice(0,3).map(e=>e.message);
 
+  const figure=figureOfTheAge(world,from,year);
+
   // The turn of fate, chosen like a game master would.
+  const tune=TUNING[world.settings.storytellerMood??'balanced'];
   const troubled=change<-.15||collapsed>=2||sickly;
-  const thriving=change>.1&&!troubled;
+  const thriving=change>tune.boom&&!troubled;
   const lastHard=last?.fate?.kind==='winter'||last?.fate?.kind==='fever';
   const roll=hash(seed,year,3);
   let fate:Chapter['fate'];
-  if(troubled&&roll<.7)fate={kind:'bounty',text:bounty(world)};
-  else if(thriving&&!lastHard&&endPop>=MIN_FOR_TROUBLE&&roll<.65){
-    const sick=hash(seed,year,4)<.5?fever(world,seed):undefined;
-    fate=sick?{kind:'fever',text:sick}:{kind:'winter',text:longWinter(world)};
+  if(troubled&&roll<tune.mercy)fate={kind:'bounty',text:bounty(world)};
+  else if(thriving&&(!lastHard||tune.twice)&&endPop>=MIN_FOR_TROUBLE&&roll<tune.trouble){
+    const sick=hash(seed,year,4)<tune.fever?fever(world,seed):undefined;
+    fate=sick?{kind:'fever',text:sick}:{kind:'winter',text:longWinter(world,tune.harm)};
   }else if(roll>.75)fate={kind:'omen',text:pick(OMENS,seed,year,5)};
 
   const chapter:Chapter={number:(last?.number??0)+1,from,year,title,text:sentences.map(line=>line[0].toUpperCase()+line.slice(1)).join(' '),
-    moments,population:endPop,...(fate?{fate}:{})};
+    moments,population:endPop,...(fate?{fate}:{}),...(figure?{figure}:{})};
   world.chronicle=[...chapters,chapter].slice(-MAX_CHAPTERS);
   world.events.push({id:world.nextEventId++,year,type:'world',
     message:'The Storyteller wrote Chapter '+romanNumeral(chapter.number)+': '+title+'.'});
   if(world.events.length>90)world.events=world.events.slice(-90);
+}
+/** Deeds worth a legend, weighed by how rare and lasting they are. Small
+ * steps of an ordinary life (coming of age, taking up a faith) do not count,
+ * and neither do the first settlers, who founded their towns before history. */
+function deedWeight(m:LifeMoment):number{
+  if(m.kind==='founding')return /^Chosen to lead /.test(m.text)?2:m.year<=1?0:6;
+  if(m.kind==='awakening')return 5;
+  if(m.kind==='divine')return 4;
+  if(m.kind==='discovery'&&/^Learned /.test(m.text))return 3;
+  return 0;
+}
+/** A deed as the Chronicle tells it. */
+function retell(text:string){
+  return text.replace(/^(Chosen to lead [^.]+?) as [^.]+\./,'$1.')
+    .replace(/^Their innate gift awakened( naturally)?/,'Awakened an innate gift')
+    .replace(/ after reflecting on [^.]+\./,'.').replace(/^((?:Helped found|Founded) .*?) \d+\.$/,'$1.').slice(0,200);
+}
+/** The person whose deeds stood out most in the years from `from` to `year`.
+ * A different kind of deed than last age's figure is favoured. */
+export function figureOfTheAge(world:World,from:number,year:number):Figure|undefined{
+  const seed=world.settings.seed;
+  const before=[...world.chronicle??[]].reverse().find(c=>c.year<=from)?.figure;
+  const verb=(text:string)=>text.split(' ')[0];
+  let best:{record:LineageRecord;deed:LifeMoment;score:number}|undefined;
+  for(const record of world.lineage){
+    if(!record.moments)continue;
+    let score=0,deed:LifeMoment|undefined,top=0;
+    for(const m of record.moments){
+      if(m.year<=from||m.year>year)continue;
+      const w=deedWeight(m);
+      score+=w;
+      if(w>top){top=w;deed=m;}
+    }
+    if(!deed)continue;
+    if(before&&(before.id===record.id||verb(before.deed)===verb(deed.text)))score*=.5;
+    score+=hash(seed,year,record.id+100)*.9;
+    if(!best||score>best.score)best={record,deed,score};
+  }
+  if(!best)return;
+  return {id:best.record.id,name:personName(world,best.record),
+    deed:retell(best.deed.text),year:best.deed.year};
 }
 function population(world:World,species:Species){
   let n=0;for(const a of world.agents)if(a.species===species)n++;return n;
@@ -213,8 +274,24 @@ export function isChronicle(value:unknown):value is Chapter[]{
       typeof v.title==='string'&&v.title.length<=120&&typeof v.text==='string'&&v.text.length<=4000&&
       Array.isArray(v.moments)&&v.moments.length<=3&&v.moments.every(m=>typeof m==='string'&&m.length<=200)&&
       Number.isInteger(v.population)&&(v.population as number)>=0&&
-      (fate===undefined||!!fate&&FATES.includes(fate.kind as FateKind)&&typeof fate.text==='string'&&fate.text.length<=400);
+      (fate===undefined||!!fate&&FATES.includes(fate.kind as FateKind)&&typeof fate.text==='string'&&fate.text.length<=400)&&
+      (v.figure===undefined||isFigure(v.figure));
   });
+}
+function isFigure(value:unknown):value is Figure{
+  if(!value||typeof value!=='object')return false;
+  const f=value as Record<string,unknown>;
+  return Number.isInteger(f.id)&&typeof f.name==='string'&&f.name.length<=80&&
+    typeof f.deed==='string'&&f.deed.length<=200&&Number.isInteger(f.year);
+}
+
+/** Change how the Storyteller treats the world from now on. */
+export function setStorytellerMood(world:World,mood:StorytellerMood):World{
+  if((world.settings.storytellerMood??'balanced')===mood)return world;
+  return {...world,settings:{...world.settings,storytellerMood:mood},
+    events:[...world.events,{id:world.nextEventId,year:world.year,type:'world' as const,
+      message:'The Storyteller\'s mood turned '+MOOD_INFO[mood].name.toLowerCase()+'.'}].slice(-90),
+    nextEventId:world.nextEventId+1};
 }
 
 /** Invite the Storyteller into a world made without one. The first chapter

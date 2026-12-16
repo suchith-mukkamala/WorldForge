@@ -47,7 +47,7 @@ import {birthInnateTrait,innateTrait,isInnateTrait,type InnateTraitId} from './i
 import {naturalAwakeningPlan,isAwakeningRecord,type AwakeningRecord} from './awakening';
 import {isTraitHeritage,type TraitHeritage} from './traitHeritage';
 import {activeTraitBonus} from './traitEffects';
-import {isChronicle,tellStory,type Chapter} from './storyteller';
+import {isChronicle,MOODS,tellStory,type Chapter,type StorytellerMood} from './storyteller';
 import {advancePublicHealth,isDiseaseRecord,isPublicHealthState,
   type DiseaseRecord,type PublicHealthState} from './publicHealth';
 import {validAdventurePlace,type AdventurePlace} from './adventurePlaces';
@@ -98,6 +98,8 @@ export type WorldSettings={
   genetics?:boolean;
   /** A storyteller writes the world's history and stages turns of fate. */
   storyteller?:boolean;
+  /** How the storyteller treats the world. Balanced when absent. */
+  storytellerMood?:StorytellerMood;
 };
 export type Genes={vigor:number;curiosity:number;fertility:number;social:number};
 export type Ancestry=Record<Species,number>;
@@ -280,6 +282,7 @@ export function normalizeSettings(input:Partial<WorldSettings>={}):WorldSettings
     ...(typeof input.climateEcology==='boolean'?{climateEcology:input.climateEcology}:{}),
     ...(typeof input.genetics==='boolean'?{genetics:input.genetics}:{}),
     ...(typeof input.storyteller==='boolean'?{storyteller:input.storyteller}:{}),
+    ...(input.storytellerMood&&MOODS.includes(input.storytellerMood)?{storytellerMood:input.storytellerMood}:{}),
     ...(input.layout&&WORLD_LAYOUTS.includes(input.layout)?{layout:input.layout}:{})};
 }
 export function population(world:Pick<World,'agents'>):Record<Species,number>{
@@ -967,6 +970,7 @@ export function isWorld(value:unknown):value is World{
     settings.climateEcology!==undefined&&typeof settings.climateEcology!=='boolean'||
     settings.genetics!==undefined&&typeof settings.genetics!=='boolean'||
     settings.storyteller!==undefined&&typeof settings.storyteller!=='boolean'||
+    settings.storytellerMood!==undefined&&!MOODS.includes(settings.storytellerMood)||
     !Number.isFinite(settings.resourceLevel)||settings.resourceLevel<.5||
     settings.resourceLevel>1.8||!Number.isFinite(settings.wandering)||
     settings.wandering<.5||settings.wandering>1.8||

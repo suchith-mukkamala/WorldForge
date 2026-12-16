@@ -1,5 +1,5 @@
 import {awakenGenetics} from './genetics';
-import {inviteStoryteller} from './storyteller';
+import {inviteStoryteller,romanNumeral,setStorytellerMood,type Chapter} from './storyteller';
 import {ChronicleView} from './ChronicleView';
 import {TIMES_OF_DAY,TIME_OF_DAY_LABEL,type TimeOfDay} from './sceneLighting';
 import {ATLAS_PERSON_SIZE} from './personSpriteScale';
@@ -262,6 +262,22 @@ export function WorldforgeApp(){
   const pendingZoomAnchor=useRef<WorldZoomAnchor|null>(null);
   const [notice,setNotice]=useState('');
   const [saveWarning,setSaveWarning]=useState('');
+  // A new chapter of the Chronicle is announced once, when it is written.
+  const [chapterBanner,setChapterBanner]=useState<Chapter|null>(null);
+  const seenChapter=useRef<{seed:number;number:number}|null>(null);
+  useEffect(()=>{
+    const newest=world.chronicle?.at(-1);
+    const seen=seenChapter.current;
+    seenChapter.current={seed:world.settings.seed,number:newest?.number??0};
+    if(!newest||!seen||seen.seed!==world.settings.seed||newest.number<=seen.number||
+      newest.year<world.year-10)return;
+    setChapterBanner(newest);
+  },[world.chronicle,world.settings.seed,world.year]);
+  useEffect(()=>{
+    if(!chapterBanner)return;
+    const timer=window.setTimeout(()=>setChapterBanner(null),12000);
+    return ()=>window.clearTimeout(timer);
+  },[chapterBanner]);
   const [savedDate,setSavedDate]=useState<ReturnType<typeof calendarDate>|null>(null);
   const checkpointSequence=useRef(0);
   const holdAutosave=useRef(false);
@@ -1217,7 +1233,8 @@ export function WorldforgeApp(){
       current={world.settings} onCreate={startWorld} onReturn={()=>navigate('world')}/>:
     tab==='history'?<EvolutionHistory world={world}/>:
     tab==='genes'?<GenePoolView world={world} onAwaken={()=>setWorld(w=>awakenGenetics(w))}/>:
-    tab==='chronicle'?<ChronicleView world={world} onInvite={()=>setWorld(w=>inviteStoryteller(w))}/>:
+    tab==='chronicle'?<ChronicleView world={world} onInvite={()=>setWorld(w=>inviteStoryteller(w))}
+      onMood={mood=>setWorld(w=>setStorytellerMood(w,mood))} onOpenPerson={focusPerson}/>:
     tab==='settlements'?<Suspense fallback={<main className="evo-history-page" role="status">
       Opening the settlement atlas…</main>}><SettlementView world={world}
       selectedId={selectedSettlementId} onFindOnMap={findSettlement}
@@ -1877,5 +1894,14 @@ export function WorldforgeApp(){
       </div>
       </>}
     </main>}
+    {chapterBanner&&tab!=='chronicle'&&<div className="evo-chapter-banner" role="status">
+      <span aria-hidden="true">❦</span>
+      <div><small>The Storyteller wrote Chapter {romanNumeral(chapterBanner.number)}</small>
+        <strong>{chapterBanner.title}</strong>
+        {chapterBanner.fate&&chapterBanner.fate.kind!=='omen'&&<em>{chapterBanner.fate.kind==='bounty'?
+          'A gift of fate came with it.':'A turn of fate came with it.'}</em>}</div>
+      <button type="button" onClick={()=>{setChapterBanner(null);navigate('chronicle');}}>Read it</button>
+      <button type="button" className="is-close" aria-label="Dismiss" onClick={()=>setChapterBanner(null)}>✕</button>
+    </div>}
   </div>;
 }
