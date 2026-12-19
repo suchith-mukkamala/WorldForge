@@ -5,7 +5,7 @@ import {underworldMap} from './underworld';
 import {insideWorld,realmShape,worldShape} from './worldOutline';
 
 describe('the world\'s irregular outline',()=>{
-  for(const layout of ['archipelago','twin-continents','classic'] as const){
+  for(const layout of ['archipelago','continents','varied','classic'] as const){
     it('keeps every bit of land with a shelf of sea, and trims the corners ('+layout+')',()=>{
       const world=createWorld({seed:7,size:'small',layout});
       const shape=worldShape(world),{width,height}=world;
