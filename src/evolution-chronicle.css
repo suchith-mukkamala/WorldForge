@@ -66,3 +66,32 @@ button.evo-chronicle-name:hover { color: #7a3b1d; }
   .evo-chronicle-chapter h3 { font-size: 20px; }
   .evo-chronicle-text { font-size: 15px; }
 }
+
+/* The timeline: population across the ages, chapters as bands. */
+.evo-chronicle-timeline { position: relative; margin: 0 0 10px; max-width: 860px; padding: 10px 12px 4px;
+  border-radius: 10px; background: #141d26; border: 1px solid #2b3a46; }
+.evo-chronicle-timeline svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.evo-chronicle-timeline .band { fill: rgba(242,223,174,.035); }
+.evo-chronicle-timeline .band.is-odd { fill: rgba(242,223,174,.075); }
+.evo-chronicle-timeline .band.is-on { fill: rgba(242,223,174,.16); }
+.evo-chronicle-timeline .band-label { fill: #b89b5e; font: 600 11px Georgia, serif; text-anchor: middle; letter-spacing: .08em; }
+.evo-chronicle-timeline .grid { stroke: rgba(159,179,194,.14); stroke-width: 1; }
+.evo-chronicle-timeline .axis { fill: #8ea2b0; font-size: 10px; }
+.evo-chronicle-timeline .area { fill: rgba(232,200,130,.14); }
+.evo-chronicle-timeline .line { fill: none; stroke: #e8c882; stroke-width: 2; stroke-linejoin: round; }
+.evo-chronicle-timeline .fate circle { fill: #141d26; stroke-width: 2; }
+.evo-chronicle-timeline .fate text { font-size: 11px; }
+.evo-chronicle-timeline .fate.is-winter circle { stroke: #7fb0d8; } .evo-chronicle-timeline .fate.is-winter text { fill: #a9cdea; }
+.evo-chronicle-timeline .fate.is-fever circle { stroke: #d9766a; } .evo-chronicle-timeline .fate.is-fever text { fill: #eb9a8f; }
+.evo-chronicle-timeline .fate.is-bounty circle { stroke: #9cc26a; } .evo-chronicle-timeline .fate.is-bounty text { fill: #b9d88e; }
+.evo-chronicle-timeline .fate.is-omen circle { stroke: #a996dc; } .evo-chronicle-timeline .fate.is-omen text { fill: #c3b5ea; }
+.evo-chronicle-timeline .cursor line { stroke: rgba(242,223,174,.5); stroke-width: 1; }
+.evo-chronicle-timeline .cursor circle { fill: #e8c882; stroke: #141d26; stroke-width: 2; }
+.evo-chronicle-tip { position: absolute; top: 6px; transform: translateX(-10%); pointer-events: none; display: grid; gap: 1px;
+  padding: 6px 10px; border-radius: 6px; background: #f3e8cf; color: #3a2c1a; font-size: 12px; white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.evo-chronicle-tip span { color: #6d5330; font-family: Georgia, serif; }
+.evo-chronicle-save { margin: 0 0 16px; padding: 6px 12px; border-radius: 6px; border: 1px solid #5d6b75;
+  background: transparent; color: #cfd9e0; cursor: pointer; font-size: 12px; }
+.evo-chronicle-save:hover { border-color: #b89b5e; color: #f2dfae; }
+.evo-chronicle-chapter { scroll-margin-top: 80px; }

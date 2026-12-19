@@ -1,4 +1,5 @@
 import type {World} from './engine';
+import {ChronicleTimeline,chronicleBook} from './ChronicleTimeline';
 import {CHAPTER_YEARS,MOOD_INFO,MOODS,romanNumeral,type FateKind,type StorytellerMood} from './storyteller';
 
 const FATE_MARK:Record<FateKind,{icon:string;label:string}>={
@@ -46,10 +47,20 @@ export function ChronicleView({world,onInvite,onMood,onOpenPerson}:{world:World;
         <span>{MOOD_INFO[mood].text}</span>
       </div>}
     </div>}
+    {chapters.length>0&&<>
+      <ChronicleTimeline world={world} onChapter={n=>document.getElementById('chronicle-chapter-'+n)
+        ?.scrollIntoView({behavior:'smooth',block:'start'})}/>
+      <button type="button" className="evo-chronicle-save" onClick={()=>{
+        const url=URL.createObjectURL(new Blob([chronicleBook(world)],{type:'text/html'}));
+        const link=document.createElement('a');
+        link.href=url;link.download='chronicle-year-'+world.year+'.html';link.click();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+      }}>⤓ Save the Chronicle as a book</button>
+    </>}
     <ol className="evo-chronicle-book" reversed>
       {[...chapters].reverse().map(chapter=>{
         const mark=chapter.fate&&FATE_MARK[chapter.fate.kind];
-        return <li key={chapter.number} className="evo-chronicle-chapter">
+        return <li key={chapter.number} id={'chronicle-chapter-'+chapter.number} className="evo-chronicle-chapter">
           <header>
             <span className="evo-chronicle-number">Chapter {romanNumeral(chapter.number)}</span>
             <h3>{chapter.title}</h3>
