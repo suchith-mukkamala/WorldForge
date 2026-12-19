@@ -20,6 +20,7 @@ import {topographyForWorld} from './topography';
 import {projectWorldLayer,realmLinkName,realmPeopleName,realmResidents,type RealmLink,type RealmMap} from './underworld';
 import {UNDERWORLD_BIOMES} from './underworldArt';
 import {volcanicDay,volcanoPhase} from './volcanism';
+import {worldShape} from './worldOutline';
 
 type Projection=ReturnType<typeof stackedProjection>;
 type Selection={layer:'surface'|'underworld';cell:number};
@@ -40,9 +41,10 @@ function StackedRock({projection,world,links,active}:{projection:Projection;worl
   const ref=useRef<HTMLCanvasElement>(null);
   const {size,surface,upperCrust,lowerTop}=projection;
   const seed=world.settings.seed;
+  const shape=worldShape(world);
   const rock=useMemo(()=>exposedRock(world,surface.frontX,surface.frontY,upperCrust,seed,
-    'surface',(x,y)=>surface.projectSmooth(x,y,STACKED_SEA)),
-    [world.width,world.height,surface,upperCrust,seed]);
+    'surface',(x,y)=>surface.projectSmooth(x,y,STACKED_SEA),shape),
+    [world.width,world.height,surface,upperCrust,seed,shape]);
   const vines=useMemo(()=>hangingVines(rock,lowerTop,seed),[rock,lowerTop,seed]);
   const scale=Math.min(1,Math.sqrt(1_900_000/(size.width*size.height)));
   useEffect(()=>{

@@ -11,6 +11,7 @@ import {CONTACT_SHADE,insetEdge,RIM_LIGHT,stampSegment,waterCrest} from './depth
 import {SEA_LEVEL} from './topography';
 import {surfaceLight} from './surfaceLight';
 import {CLOSE_GROUND_MIN,paintGroundGrain,type GroundKind} from './closeGround';
+import {worldShape} from './worldOutline';
 
 type Projector=ReturnType<typeof createDepthProjector>;
 const SIDE=VISUAL_TERRAIN_SIDE;
@@ -71,7 +72,9 @@ export function paintDepthCells(ctx:CanvasRenderingContext2D|OffscreenCanvasRend
   plots?:Pick<BuildingPlots,'squares'|'decoratedTiles'>,sample=1,cutaway=false,crop?:RasterCrop):void{
   const {width,height}=hit,image=ctx.createImageData(width,height);
   const pixels=new Uint32Array(image.data.buffer);
-  if(!cutaway)pixels.fill(terrainPixel(sea));
+  // Past the world's rim the canvas stays clear, so the backdrop shows
+  // through instead of a rectangle of sea.
+  void sea;
   const grid=surfaceGrid(w),{columns,rows,ground,water,shore,rootRise}=grid;
   const light=surfaceLight(w);
   const decks=plots&&boardwalkLevels(plots.squares,ground.length);
@@ -92,6 +95,9 @@ export function paintDepthCells(ctx:CanvasRenderingContext2D|OffscreenCanvasRend
   const seed=w.settings?.seed??0;
   const level=(i:number)=>ground[i]+water[i]+(decks?.[i]??0)+(rootRise?.[i]??0);
   const seaHeight=(SEA_LEVEL-9)*TERRAIN_ELEVATION_UNITS;
+  // Past the rim of the world's shape there is only air, like past the grid.
+  const shape=w.tiles?worldShape(w):undefined;
+  const inShape=(cx:number,cy:number)=>!shape||shape[Math.floor(cy/SIDE)*w.width+Math.floor(cx/SIDE)]===1;
   const count=SIDE/sample,offset=Math.floor(sample/2);
   const order=Array.from({length:count*count},(_,i)=>(i%count+Math.floor(i/count)*SIDE)*sample).sort((a,b)=>
     projector.order(a%SIDE,Math.floor(a/SIDE))-projector.order(b%SIDE,Math.floor(b/SIDE)));
@@ -138,8 +144,8 @@ export function paintDepthCells(ctx:CanvasRenderingContext2D|OffscreenCanvasRend
       c.x=b.x+vx*sample;c.y=b.y+vy*sample;
       d.x=a.x+vx*sample;d.y=a.y+vy*sample;
       const tx=frontX*sample,ty=frontY*sample;
-      const zX=x+tx>=0&&x+tx<columns?level(i+tx):seaHeight;
-      const zY=y+ty>=0&&y+ty<rows?level(i+ty*columns):seaHeight;
+      const zX=x+tx>=0&&x+tx<columns&&inShape(x+tx,y)?level(i+tx):seaHeight;
+      const zY=y+ty>=0&&y+ty<rows&&inShape(x,y+ty)?level(i+ty*columns):seaHeight;
       if(frontX&&zX<z){
         e.x=horizontal[1].x;e.y=horizontal[1].y+(z-zX)*rise;
         f.x=horizontal[0].x;f.y=horizontal[0].y+(z-zX)*rise;

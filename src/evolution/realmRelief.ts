@@ -9,6 +9,7 @@ import {shadeTerrainPixel,terrainPixel} from './terrainCellArt';
 import {VISUAL_TERRAIN_SIDE} from './terrainCells';
 import {RealmBiome,type RealmMap} from './underworld';
 import {realmFloorPixels} from './underworldArt';
+import {realmShape} from './worldOutline';
 import {CLOSE_GROUND_MIN,paintGroundGrain,realmGroundKind} from './closeGround';
 
 export type RealmRasterRequest={id:number;projection:RealmProjection;map?:RealmMap;crop?:RasterCrop};
@@ -55,7 +56,7 @@ function paintRealmCrust(projection:RealmProjection,hit:DepthPicking,pixels:Uint
   const left=crop?.left??0,top=crop?.top??0;
   const {frontX,frontY,crust}=projection;
   const rock=exposedRock(map,frontX,frontY,crust,map.seed,'underworld',
-    (x,y)=>realmDepthPoint(projection,x,y,0));
+    (x,y)=>realmDepthPoint(projection,x,y,0),realmShape(map));
   paintCutRock(rock,'underworld',(points,ink)=>{
     rasterFace(hit,points.map(p=>({x:p.x*sx-left,y:p.y*sy-top})),pixels,ink);
   });
@@ -101,6 +102,8 @@ export function rasterizeRealm({id,projection,crop}:RealmRasterRequest,
   const vx=south.x*densityX/SIDE,vy=south.y*densityY/SIDE;
   const rise=projection.rise*densityY,spanX=Math.abs(ux)+Math.abs(vx),spanY=Math.abs(uy)+Math.abs(vy);
   const step=frontX<0?-1:1;
+  const shape=realmShape(map);
+  const inShape=(cx:number,cy:number)=>shape[Math.floor(cy/SIDE)*map.width+Math.floor(cx/SIDE)]===1;
   // Close-up crops split each floor cell into smaller textured blocks.
   const textured=!!crop&&Math.hypot(ux,uy)>=CLOSE_GROUND_MIN;
   for(let row=0;row<rows;row++){
@@ -114,6 +117,7 @@ export function rasterizeRealm({id,projection,crop}:RealmRasterRequest,
     }
     const end=step===1?last:first-1;
     for(let x=step===1?first:last-1;x!==end;x+=step){
+      if(!inShape(x,y))continue;
       const i=y*columns+x,z=elevations[i],ink=palette[i];
       a.x=ox+x*ux+y*vx;a.y=oy+x*uy+y*vy-z*rise;
       if(crop&&(a.x+spanX<0||a.x-spanX>width||a.y+spanY+z*rise<0||a.y-spanY>height))continue;
@@ -121,8 +125,8 @@ export function rasterizeRealm({id,projection,crop}:RealmRasterRequest,
       const molten=map.biomes[tile]===RealmBiome.lava&&!map.bridges.has(tile);
       const fall=falls[tile],spread=fallWidths[tile];
       b.x=a.x+ux;b.y=a.y+uy;c.x=b.x+vx;c.y=b.y+vy;d.x=a.x+vx;d.y=a.y+vy;
-      const neighborX=x+frontX>=0&&x+frontX<columns?elevations[i+frontX]:0;
-      const neighborY=y+frontY>=0&&y+frontY<rows?elevations[i+frontY*columns]:0;
+      const neighborX=x+frontX>=0&&x+frontX<columns&&inShape(x+frontX,y)?elevations[i+frontX]:0;
+      const neighborY=y+frontY>=0&&y+frontY<rows&&inShape(x,y+frontY)?elevations[i+frontY*columns]:0;
       if(frontX&&neighborX<z){
         const drop=(z-neighborX)*rise;
         e.x=faceX[1].x;e.y=faceX[1].y+drop;

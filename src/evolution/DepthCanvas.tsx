@@ -1,3 +1,4 @@
+import {insideWorld} from './worldOutline';
 import {AtlasDetailCanvas,type AtlasDetailPatch} from './AtlasDetailCanvas';
 import type {AtlasDetailSource} from './atlasDetailTypes';
 import {atlasViewportBounds,cropBounds,cropTileAt} from './atlasRaster';
@@ -707,7 +708,10 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
       ground,season,roadKey,focusedIndex,structures,fine:close};
     const tree=sceneryActors.current.find(actor=>actor.landmark);
     const ships=vessels.flatMap(vessel=>{
-      const {x,y}=seaPoint(world.width,vessel.at),h=surfaceHeightAt(grid??surfaceGrid(world),x,y);
+      const {x,y}=seaPoint(world.width,vessel.at);
+      // A boat out past the world's rim would sail on nothing; leave it unseen.
+      if(!insideWorld(world,x,y))return [];
+      const h=surfaceHeightAt(grid??surfaceGrid(world),x,y);
       const sprite=blockSceneryArt(blockSailboat(vessel.heading,vessel.merchant),
         projector.projectSmooth(x,y,h),blockView,.78,!!tree);
       return sprite?[{order:projector.depth(x,y,h),sprite}]:[];
@@ -815,7 +819,10 @@ export function DepthCanvas({world,brush,overlay,selected,onSelect,onEdit,river,
           // The seasonal wash reads as distance haze. Up close it only greys
           // out the ground texture, so it is kept faint there.
           painter.globalAlpha=close?.35:1;
+          // Only over what is drawn: the clear sky past the rim stays clear.
+          painter.globalCompositeOperation='source-atop';
           painter.drawImage(atmosphere,0,0,size.width,size.height);
+          painter.globalCompositeOperation='source-over';
           painter.globalAlpha=1;
         }
         paintRaisedVolcanism(painter,world,projector,picking,pickScale,ground);

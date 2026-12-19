@@ -5,7 +5,9 @@ import {shadeTerrainPixel,terrainPixel} from './terrainCellArt';
 type Grid={width:number;height:number};
 type Project=(x:number,y:number)=>Point;
 type StoneFace=(points:readonly Point[],ink:number)=>void;
-type RockColumn={a:Point;b:Point;outward:Point;depth:number;grain:number;seam:number;foot:[number,number]};
+type RockColumn={a:Point;b:Point;outward:Point;depth:number;grain:number;seam:number;foot:[number,number];
+  /** Larger is nearer the viewer; walls are painted far to near. */
+  order:number};
 type RockEdge={side:number;columns:RockColumn[]};
 const stone={
   surface:[
@@ -27,9 +29,55 @@ function slide(a:Point,b:Point,u:number,drop=0):Point{
   return {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u+drop};
 }
 
-/** World-coordinate noise follows the same rock outcrop when the camera orbits. */
-export function exposedRock({width,height}:Grid,frontX:number,frontY:number,maxDepth:number,
+type WallSpan={x:number;y:number;dx:number;dy:number;nx:number;ny:number;length:number};
+function rockColumn(span:WallSpan,start:number,end:number,maxDepth:number,seed:number,
+  kind:keyof typeof stone,project:Project,frontX:number,frontY:number):RockColumn{
+  const wx=span.x+span.dx*(start+end)/2,wy=span.y+span.dy*(start+end)/2;
+  const grain=terrainHash(Math.round(wx*2),Math.round(wy*2),seed+2195);
+  const terrace=terrainNoise(wx,wy,kind==='surface'?15:8,seed+483);
+  const fault=terrainNoise(wx,wy,kind==='surface'?43:23,seed+1151);
+  const ratio=Math.min(1,Math.max(.21,.53+fault*.44+terrace*.28+(grain-.5)*.18));
+  const depth=Math.min(maxDepth,Math.max(4,Math.round(maxDepth*ratio/4)*4));
+  const a=project(span.x+span.dx*start,span.y+span.dy*start);
+  const b=project(span.x+span.dx*end,span.y+span.dy*end);
+  const lip=project(wx+span.nx*.62,wy+span.ny*.62),center=project(wx,wy);
+  return {a,b,depth,grain,seam:terrace*.08+(grain-.5)*.09,
+    foot:grain>.68?[.16+(1-grain)*.38,.92]:[0,1],
+    outward:{x:lip.x-center.x,y:lip.y-center.y},order:wx*frontX+wy*frontY};
+}
+/** Cliff walls along the front of an irregular world. Every tile edge where
+ * the shape ends, facing the camera, gets a column of rock, so the walls
+ * follow the jagged rim instead of the grid's straight sides. */
+function rimRock({width,height}:Grid,shape:Uint8Array,frontX:number,frontY:number,maxDepth:number,
   seed:number,kind:keyof typeof stone,project:Project):RockEdge[]{
+  const inside=(x:number,y:number)=>x>=0&&y>=0&&x<width&&y<height&&shape[y*width+x]===1;
+  const sides:RockEdge[]=[];
+  if(frontX){
+    const columns:RockColumn[]=[];
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      if(!inside(x,y)||inside(x+frontX,y))continue;
+      const span={x:x+frontX*.5,y:y-.5,dx:0,dy:1,nx:frontX,ny:0,length:1};
+      columns.push(rockColumn(span,0,1,maxDepth,seed,kind,project,frontX,frontY));
+    }
+    sides.push({side:frontX>0?1:3,columns:columns.sort((a,b)=>a.order-b.order)});
+  }
+  if(frontY){
+    const columns:RockColumn[]=[];
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      if(!inside(x,y)||inside(x,y+frontY))continue;
+      const span={x:x-.5,y:y+frontY*.5,dx:1,dy:0,nx:0,ny:frontY,length:1};
+      columns.push(rockColumn(span,0,1,maxDepth,seed,kind,project,frontX,frontY));
+    }
+    sides.push({side:frontY>0?2:0,columns:columns.sort((a,b)=>a.order-b.order)});
+  }
+  return sides;
+}
+
+/** World-coordinate noise follows the same rock outcrop when the camera orbits.
+ * With a shape, the walls follow its rim; without one, the grid's two front sides. */
+export function exposedRock({width,height}:Grid,frontX:number,frontY:number,maxDepth:number,
+  seed:number,kind:keyof typeof stone,project:Project,shape?:Uint8Array):RockEdge[]{
+  if(shape)return rimRock({width,height},shape,frontX,frontY,maxDepth,seed,kind,project);
   const x=frontX>0?width-.5:-.5,y=frontY>0?height-.5:-.5;
   const visible:{length:number;x:number;y:number;dx:number;dy:number;nx:number;ny:number;side:number}[]=[];
   if(frontX)visible.push({length:height,x,y:-.5,dx:0,dy:1,nx:frontX,ny:0,side:frontX>0?1:3});
@@ -39,29 +87,20 @@ export function exposedRock({width,height}:Grid,frontX:number,frontY:number,maxD
     const count=Math.max(1,Math.round(edge.length/stride));
     const step=edge.length/count;
     const columns:RockColumn[]=[];
-    for(let i=0;i<count;i++){
-      const start=i*step,end=(i+1)*step;
-      const wx=edge.x+edge.dx*(start+end)/2,wy=edge.y+edge.dy*(start+end)/2;
-      const grain=terrainHash(Math.round(wx*2),Math.round(wy*2),seed+2195);
-      const terrace=terrainNoise(wx,wy,kind==='surface'?15:8,seed+483);
-      const fault=terrainNoise(wx,wy,kind==='surface'?43:23,seed+1151);
-      const ratio=Math.min(1,Math.max(.21,.53+fault*.44+terrace*.28+(grain-.5)*.18));
-      const depth=Math.min(maxDepth,Math.max(4,Math.round(maxDepth*ratio/4)*4));
-      const a=project(edge.x+edge.dx*start,edge.y+edge.dy*start);
-      const b=project(edge.x+edge.dx*end,edge.y+edge.dy*end);
-      const lip=project(wx+edge.nx*.62,wy+edge.ny*.62),center=project(wx,wy);
-      columns.push({a,b,depth,grain,seam:terrace*.08+(grain-.5)*.09,
-        foot:grain>.68?[.16+(1-grain)*.38,.92]:[0,1],
-        outward:{x:lip.x-center.x,y:lip.y-center.y}});
-    }
+    for(let i=0;i<count;i++)
+      columns.push(rockColumn(edge,i*step,(i+1)*step,maxDepth,seed,kind,project,frontX,frontY));
     return {side:edge.side,columns};
   });
 }
 
 export function paintCutRock(edges:RockEdge[],kind:keyof typeof stone,draw:StoneFace){
-  for(const {side,columns} of edges){
-    const palette=stone[kind][side%2].map(terrainPixel),minerals=ore[kind].map(terrainPixel);
-    for(const {a,b,depth,grain,seam,outward,foot} of columns){
+  // Far walls first, so a nearer stretch of rim covers the rock behind it.
+  const all=edges.flatMap(({side,columns})=>columns.map(column=>({side,column})))
+    .sort((p,q)=>p.column.order-q.column.order);
+  const palettes=stone[kind].map(row=>row.map(terrainPixel)),minerals=ore[kind].map(terrainPixel);
+  {
+    for(const {side,column:{a,b,depth,grain,seam,outward,foot}} of all){
+      const palette=palettes[side%2];
       const course=[-1,depth*(.27+seam),depth*(.54+seam*.5),depth*.78,depth];
       const light=.88+grain*.24;
       const face=(u:number,v:number,top:number,bottom:number,ink:number)=>{

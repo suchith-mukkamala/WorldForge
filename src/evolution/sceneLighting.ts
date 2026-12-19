@@ -90,16 +90,29 @@ export function paintCastShadows(ctx:CanvasRenderingContext2D,sprites:readonly P
   ctx.restore();
 }
 
-/** Lay the time of day's color over everything already drawn. */
+let tintScratch:Canvas|undefined;
+/** Lay the time of day's color over everything already drawn. The tint is
+ * mixed on a copy and then trimmed to what was drawn, so clear canvas beyond
+ * the world's rim stays clear instead of taking on a tinted rectangle. */
 export function paintLightingTint(ctx:CanvasRenderingContext2D,light:SceneLight):void{
   if(!light.tint)return;
+  const {width,height}=ctx.canvas;
+  if(!tintScratch||tintScratch.width!==width||tintScratch.height!==height)tintScratch=makeCanvas(width,height);
+  const mix=tintScratch.getContext('2d') as CanvasRenderingContext2D|null;
+  if(!mix)return;
+  mix.globalCompositeOperation='copy';
+  mix.drawImage(ctx.canvas,0,0);
+  for(const {color,mode} of light.tint){
+    mix.globalCompositeOperation=mode;
+    mix.fillStyle=color;
+    mix.fillRect(0,0,width,height);
+  }
+  mix.globalCompositeOperation='destination-in';
+  mix.drawImage(ctx.canvas,0,0);
   ctx.save();
   ctx.setTransform(1,0,0,1,0,0);
-  for(const {color,mode} of light.tint){
-    ctx.globalCompositeOperation=mode;
-    ctx.fillStyle=color;
-    ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
-  }
+  ctx.globalCompositeOperation='copy';
+  ctx.drawImage(tintScratch,0,0);
   ctx.restore();
 }
 

@@ -12,8 +12,7 @@ import {surfaceCoastalDepth,OCEAN_TONES} from './oceanDepth';
 import type {SurfaceGrid,SurfaceWorld} from './surfaceGrid';
 import {topographyForWorld} from './topography';
 import {woodlandCover,woodlandHabitat} from './woodland';
-import {isMultiIslandLayout} from './worldGeography';
-import {visibleCoastTile} from './worldOutline';
+import {worldShape} from './worldOutline';
 
 export type BackdropWorld=SurfaceWorld&Pick<World,'woodland'>;
 type Projector=ReturnType<typeof createDepthProjector>;
@@ -58,10 +57,8 @@ export function closeDepthRaster({bitmap,tree}:DepthRasterResult){
 }
 
 export function orderedDepthTiles(w:BackdropWorld,projector:Projector,cutaway=false){
-  const {width,height,tiles}=w,seed=w.settings.seed;
-  const all=cutaway||isMultiIslandLayout(w.settings.layout);
-  const ordered=Array.from({length:tiles.length},(_,i)=>i).filter(i=>all||
-    visibleCoastTile(i%width,Math.floor(i/width),width,height,tiles[i].biome,seed));
+  const {width,tiles}=w,shape=worldShape(w);
+  const ordered=Array.from({length:tiles.length},(_,i)=>i).filter(i=>shape[i]===1);
   const keys=new Float64Array(tiles.length);
   for(const i of ordered)keys[i]=projector.order(i%width,Math.floor(i/width));
   return ordered.sort((a,b)=>keys[a]-keys[b]||a%width-b%width);

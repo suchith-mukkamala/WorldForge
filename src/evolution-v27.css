@@ -532,7 +532,12 @@
   --atlas-height: min(72vh, 820px);
   min-height: 0; max-height: var(--atlas-height); background: #102531;
 }
-.world-atlas .surface-atlas-viewport { background: #102737; }
+.world-atlas .surface-atlas-viewport {
+  /* Open ocean beyond the world's rim, darkening toward the edges. The
+   * terrain canvas is clear outside the rim, so no rectangle shows. */
+  background: radial-gradient(ellipse 75% 70% at 50% 48%, #163049 0%, #10243a 52%, #0a1626 100%);
+}
+.world-atlas .atlas-sheet > canvas.evo-depth-canvas { background: transparent; }
 .atlas-sheet { position: relative; margin-inline: auto; overflow: hidden; }
 .atlas-sheet .evo-world-canvas,
 .adventure-canvas,

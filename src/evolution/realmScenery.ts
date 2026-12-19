@@ -1,3 +1,4 @@
+import {realmShape} from './worldOutline';
 import {terrainHash,terrainNoise} from './biomeGeneration';
 import type {Facing} from './motion';
 import {seaNeighbors,seaPoint} from './shipSave';
@@ -119,10 +120,13 @@ export function realmScenery(map:RealmMap):RealmScenery{
     if(form==='crystal'&&phase>.2)effects.push({cell:i,kind:'gleam',phase});
     if(form==='spire'&&kind===basalt&&phase>.6)effects.push({cell:i,kind:'bat',phase});
   }
+  // Nothing grows or falls past the rim of the Underworld's outline, and
+  // each named place is the finest one inside it.
+  const shape=realmShape(map),out=(cell:number)=>shape[cell]!==1;
   const naturalSites=sites.flatMap(({kind,name,description})=>{
     let cell=-1,best=-Infinity;
     for(const [i,form] of formations){
-      if(form.kind!==kind)continue;
+      if(form.kind!==kind||out(i))continue;
       const neighbors=seaNeighbors(i,w,biomes.length);
       const cluster=neighbors.filter(j=>formations.get(j)?.kind===kind).length;
       const score=form.size*3+cluster*1.6+terrainHash(i,271,seed);
@@ -130,7 +134,12 @@ export function realmScenery(map:RealmMap):RealmScenery{
     }
     return cell<0?[]:[{cell,name,description}];
   });
-  const scene={formations,landmarks,docks,gates,falls,spray,coast,effects,naturalSites};
+  for(const cell of [...formations.keys()])if(out(cell))formations.delete(cell);
+  for(const cell of [...falls.keys()])if(out(cell))falls.delete(cell);
+  for(const cell of [...spray])if(out(cell))spray.delete(cell);
+  const shown=effects.filter(e=>!out(e.cell));
+  const scene={formations,landmarks,docks,gates,falls,spray,coast,effects:shown,
+    naturalSites};
   scenes.set(map,scene);
   return scene;
 }
